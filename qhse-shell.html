@@ -249,6 +249,7 @@
     instellingen: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
     auditlog: '<path d="M9 11l2 2 4-4"/><rect x="3" y="3" width="18" height="18" rx="2.5"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
     incidenten: '<path d="M12 2L1 21h22L12 2z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    deltap: '<path d="M4 20V10M10 20V4M16 20v-8M22 20V8"/>',
     compliance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 019 9h-9z" fill="currentColor" stroke="none"/>',
     groepen: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 21c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6M10.5 21c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6"/>',
     locaties: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -269,6 +270,7 @@
   ];
   const MODULES_BACKEND = [
     { naam:'Compliance', naam_en:'Compliance', pagina:'qhse-beheer-compliance.html', icon:'compliance', rollen:['admin','kam'] },
+    { naam:'Delta P', naam_en:'Delta P', pagina:'qhse-delta-p.html', icon:'deltap', rollen:['admin','kam','hr'], deltaP:true },
     { naam:'Incidenten', naam_en:'Incidents', pagina:'qhse-beheer-incidenten.html', icon:'incidenten', rollen:['admin','kam'] },
     { naam:'Personeel', naam_en:'Personnel', pagina:'qhse-beheer-personeel.html', icon:'personeel', rollen:['admin','hr','kam'] },
     { naam:'Groepen', naam_en:'Groups', pagina:'qhse-beheer-groepen.html', icon:'groepen', rollen:['admin','hr'] },
@@ -288,6 +290,8 @@
 
   let huidigeTaal = 'nl';
   let uitgeschakeldeModules = [];
+  let deltaPActief = false;
+  const deltaPZichtbaar = m => !m.deltaP || deltaPActief;
 
   const VERTALINGEN = {
     nl: {
@@ -337,7 +341,7 @@
   }
 
   function bouwRail(){
-    const toegestaneBackend = MODULES_BACKEND.filter(m => m.rollen.includes(huidigProfielRol) && !m.verborgenInDashboard);
+    const toegestaneBackend = MODULES_BACKEND.filter(m => m.rollen.includes(huidigProfielRol) && !m.verborgenInDashboard && deltaPZichtbaar(m));
     const zichtbareFrontend = MODULES_FRONTEND.filter(isModuleZichtbaar);
     document.getElementById('railItemsFrontend').innerHTML = `<div class="rail-groep">${t('voorJou')}</div>` +
       zichtbareFrontend.map(m => `<div class="rail-item" data-pagina="${m.pagina}" onclick="ga(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${ICONEN[m.icon]}</svg>${moduleNaam(m)}</div>`).join('');
@@ -467,7 +471,7 @@
     huidigProfielId = profiel.id;
     huidigProfielRol = profiel.rol;
 
-    const { data: org } = await supabaseClient.from('organisaties').select('taal, naam, app_naam, logo_pad, uitgeschakelde_modules, accentkleur, actief, wachtwoord_interval_maanden').eq('id', profiel.organisatie_id).single();
+    const { data: org } = await supabaseClient.from('organisaties').select('taal, naam, app_naam, logo_pad, uitgeschakelde_modules, delta_p_actief, accentkleur, actief, wachtwoord_interval_maanden').eq('id', profiel.organisatie_id).single();
 
     if(org && org.actief === false){
       document.getElementById('inactiefTitel').textContent = 'Deze omgeving is tijdelijk niet beschikbaar';
@@ -490,6 +494,7 @@
     }
 
     uitgeschakeldeModules = (org && org.uitgeschakelde_modules) || [];
+    deltaPActief = !!(org && org.delta_p_actief);
     huidigeTaal = (org && org.taal === 'en') ? 'en' : 'nl';
     pasVertalingenToe();
     if(org && org.accentkleur){
@@ -678,7 +683,7 @@
   }
 
   function kiesOmgeving(omgeving){
-    const toegestaneBackend = MODULES_BACKEND.filter(m => m.rollen.includes(huidigProfielRol) && !m.verborgenInDashboard);
+    const toegestaneBackend = MODULES_BACKEND.filter(m => m.rollen.includes(huidigProfielRol) && !m.verborgenInDashboard && deltaPZichtbaar(m));
     if(omgeving === 'backend' && toegestaneBackend.length === 0){
       omgeving = 'frontend'; // vangnet: geen enkele beheer-module toegankelijk, dus niet eens tonen
     }
