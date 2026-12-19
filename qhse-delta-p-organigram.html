@@ -91,7 +91,7 @@
       <span><i style="background:#1c1d1b"></i>Geen gegevens of te weinig personen</span>
       <span><i style="background:#c0392b"></i>Rood</span><span><i style="background:#e07b1a"></i>Oranje</span>
       <span><i style="background:#e8c21a"></i>Geel</span><span><i style="background:#1c9468"></i>Groen</span><span><i style="background:#2a6fdb"></i>Blauw: alles gehaald</span>
-      <span>▭ Doorgetrokken kader: leidinggevende met zijn onderdeel &nbsp; ┅ Gestippeld kader: tak</span>
+      <span>▭ Doorgetrokken kader: leidinggevende met zijn onderdeel &nbsp; ┅ Gestippeld kader: tak &nbsp; ⬭ Afgerond blok: project/locatie</span>
     </div>
   </div>
 </div>
@@ -204,14 +204,14 @@
       const p = pos[r.node_id], kl = KLEUR[r.kleur] || '#999', licht = r.kleur === 'geel';
       const tekst = licht ? '#2a2300' : '#fff';
       const sub = (metCijfers && r.score != null)
-        ? r.score.toString().replace('.', ',') + ' · ' + r.aantal + ' pers.'
+        ? r.score.toString().replace('.', ',') + (r.aantal != null ? ' · ' + r.aantal + ' pers.' : '')
         : (KLEUR_NL[r.kleur] || r.kleur);
       const naam = r.naam.length > 22 ? r.naam.slice(0, 21) + '…' : r.naam;
-      kaders += '<g><title>' + esc(r.naam) + '</title><rect x="' + (p.x - BW / 2) + '" y="' + (p.y - BH / 2) + '" width="' + BW + '" height="' + BH + '" rx="10" fill="' + kl + '"' +
+      kaders += '<g><title>' + esc(r.naam) + '</title><rect x="' + (p.x - BW / 2) + '" y="' + (p.y - BH / 2) + '" width="' + BW + '" height="' + BH + '" rx="' + (r.soort === 'locatie' ? 26 : 10) + '" fill="' + kl + '"' +
         (r.soort === 'tak' ? ' stroke="#fff" stroke-width="2" stroke-dasharray="5 4"' : '') + '/>' +
         (r.soort === 'tak' ? '<rect x="' + (p.x - BW / 2 + 4) + '" y="' + (p.y - BH / 2 + 4) + '" width="' + (BW - 8) + '" height="' + (BH - 8) + '" rx="7" fill="none" stroke="' + tekst + '" stroke-opacity=".7" stroke-dasharray="4 4"/>' : '') +
         '<text x="' + p.x + '" y="' + (p.y - 4) + '" text-anchor="middle" font-size="13" font-weight="600" fill="' + tekst + '">' + esc(naam) + '</text>' +
-        '<text x="' + p.x + '" y="' + (p.y + 15) + '" text-anchor="middle" font-size="11.5" fill="' + tekst + '" fill-opacity=".9">' + esc((r.soort === 'tak' ? 'Tak · ' : '') + sub) + '</text></g>';
+        '<text x="' + p.x + '" y="' + (p.y + 15) + '" text-anchor="middle" font-size="11.5" fill="' + tekst + '" fill-opacity=".9">' + esc((r.soort === 'tak' ? 'Tak · ' : r.soort === 'locatie' ? 'Project · ' : '') + sub) + '</text></g>';
     });
     document.getElementById('boom').innerHTML =
       '<svg width="' + breedte + '" height="' + hoogte + '" viewBox="0 0 ' + breedte + ' ' + hoogte + '" role="img" aria-label="Organigram met kleuren">' + lijnen + kaders + '</svg>';
