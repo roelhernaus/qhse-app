@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>Delta P — QHSE</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
+    --accent:#2f6f5e; --amber-dim:#f6e3bd; --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468; --green-dim:#d3f1e3;
+    --k-zwart:#1c1d1b; --k-rood:#c0392b; --k-oranje:#e07b1a; --k-geel:#e8c21a; --k-groen:#1c9468; --k-blauw:#2a6fdb;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
+  .wrap{ max-width:1100px; margin:0 auto; padding:22px 20px 60px; }
+  .eyebrow{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); margin-bottom:4px; }
+  h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
+  h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:18px; margin:0 0 6px; }
+  .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; gap:12px; }
+  .whoami{ font-size:12.5px; color:var(--text-soft); }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:7px 12px; font-size:13px; font-weight:500; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.klein{ padding:4px 9px; font-size:12px; }
+  button.gevaar{ color:var(--red); }
+  input, select, textarea{ font-family:'Inter',sans-serif; font-size:13.5px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:#fafaf9; }
+  label{ display:block; font-size:12.5px; font-weight:600; margin:10px 0 4px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:9px 12px; border-radius:8px; margin-top:10px; }
+  .melding{ background:var(--green-dim); color:var(--green); font-size:13px; padding:9px 12px; border-radius:8px; margin-top:10px; }
+  .meta{ font-size:12px; color:var(--text-soft); }
+  .verborgen{ display:none; }
+  #login-scherm{ max-width:400px; margin:80px auto; }
+  .scroll{ overflow-x:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; }
+  th{ text-align:left; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); padding:6px 8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  td{ padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  tr.klik{ cursor:pointer; } tr.klik:hover{ background:#f7f8f6; }
+  .chip{ display:inline-block; min-width:62px; text-align:center; padding:3px 10px; border-radius:12px; font-size:12px; font-weight:600; color:#fff; }
+  .chip.zwart{ background:var(--k-zwart); } .chip.rood{ background:var(--k-rood); } .chip.oranje{ background:var(--k-oranje); }
+  .chip.geel{ background:var(--k-geel); color:#2a2300; } .chip.groen{ background:var(--k-groen); } .chip.blauw{ background:var(--k-blauw); }
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .tabs button.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .balk{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  .banner{ position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:12px; background:#1c1d1b; color:#fff; padding:9px 16px; font-size:13px; }
+  .banner .strip{ display:flex; flex-shrink:0; border-radius:4px; overflow:hidden; }
+  .banner .strip i{ display:block; width:14px; height:14px; }
+  .schuif{ display:flex; align-items:center; gap:10px; }
+  .schuif input[type=range]{ width:220px; padding:0; }
+  .schuif .getal{ width:44px; text-align:right; font-weight:600; }
+  .twee{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:800px){ .twee{ grid-template-columns:1fr; } }
+  .ledenlijst{ columns:2; font-size:13px; }
+  .ledenlijst label{ font-weight:400; margin:3px 0; display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+
+<div class="banner">
+  <span class="strip"><i style="background:#1c1d1b;border:1px solid #555"></i><i style="background:#c0392b"></i><i style="background:#e07b1a"></i><i style="background:#e8c21a"></i><i style="background:#1c9468"></i><i style="background:#2a6fdb"></i></span>
+  <span><b>Dit is een coachingsinstrument, geen beoordelingsinstrument.</b> Het is een indicatie, gebaseerd op meerdere variabelen.</span>
+</div>
+
+<div id="laden" class="wrap"><div class="meta">Laden…</div></div>
+
+<div id="login-scherm" class="wrap verborgen">
+  <div class="eyebrow">QHSE-systeem</div>
+  <h1 style="margin-bottom:18px">Inloggen</h1>
+  <div class="card">
+    <label>E-mailadres</label><input type="email" id="loginEmail" style="width:100%">
+    <label>Wachtwoord</label><input type="password" id="loginWachtwoord" style="width:100%">
+    <button class="primary" style="width:100%; margin-top:16px" onclick="login()">Inloggen</button>
+    <div class="fout verborgen" id="loginFout"></div>
+  </div>
+</div>
+
+<div id="geen-toegang" class="wrap verborgen"><div class="card" id="geenToegangTekst">Dit scherm is alleen voor QHSE, HR en admin.</div></div>
+
+<div id="app-scherm" class="wrap verborgen">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">Delta P</div>
+      <h1>Beheer en overzicht</h1>
+      <div class="whoami" id="wieBenIk"></div>
+    </div>
+    <button onclick="uitloggen()">Uitloggen</button>
+  </div>
+  <div class="fout verborgen" id="deltaPUit">Delta P staat niet aan in jouw organisatie. De beheerder kan dat zetten bij Instellingen → Delta P.</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="fout verborgen" id="algFout"></div>
+  <div class="melding verborgen" id="algOk"></div>
+
+  <!-- Overzicht -->
+  <div id="tab-overzicht" class="verborgen">
+    <div class="card">
+      <h2>Personen</h2>
+      <div class="meta">Alleen QHSE en admin zien cijfers per persoon. Leidinggevenden zien alleen kleuren van hun geheel. Gebruik dit om te coachen, niet om te beoordelen.</div>
+      <div class="balk">
+        <select id="ovCat" onchange="laadOverzicht()">
+          <option value="totaal">Totaal</option><option value="wpi">WPI</option><option value="toolbox">Toolboxen</option><option value="actie">Acties</option>
+        </select>
+        <select id="ovVar" onchange="laadOverzicht()">
+          <option value="">Alle variabelen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Stand t.o.v. quotum</option>
+        </select>
+        <button onclick="historieNu()">Scores nu vastleggen voor trends</button>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Persoon</th><th>Nr.</th><th>Score</th><th>Kleur</th></tr></thead><tbody id="ovBody"></tbody></table></div>
+    </div>
+    <div class="twee">
+      <div class="card" id="detailKaart" style="display:none">
+        <h2 id="detailTitel">Detail</h2>
+        <table><thead><tr><th>Meetpunt</th><th>Score</th><th>Kleur</th><th>Weging</th></tr></thead><tbody id="detailBody"></tbody></table>
+        <h2 style="margin-top:14px">Trend per week</h2>
+        <table><thead><tr><th>Week vanaf</th><th>Score</th><th>Kleur</th></tr></thead><tbody id="trendBody"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Takken</h2>
+        <table><thead><tr><th>Tak</th><th>Eigenaar</th><th>Personen</th><th>Kleur</th></tr></thead><tbody id="takOvBody"></tbody></table>
+        <h2 style="margin-top:14px">Hele organisatie per week</h2>
+        <table><thead><tr><th>Week vanaf</th><th>Gemiddelde</th><th>Kleur</th><th>Personen</th></tr></thead><tbody id="orgTrendBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wegingen -->
+  <div id="tab-wegingen" class="verborgen">
+    <div class="card">
+      <h2>Wegingen per meetpunt</h2>
+      <div class="meta">Alleen QHSE en admin stellen dit in. 1,0 is neutraal, 0 telt niet mee, 2,0 weegt dubbel. Per schuif bewaren we de standaard en de laatste 5 waarden. Ontbrekende data telt niet als nul.</div>
+      <div id="wegMeetpunten"></div>
+    </div>
+    <div class="card">
+      <h2>Wegingen per tak</h2>
+      <div class="meta">De weging van de tak ten opzichte van de hoofdlijn, en per persoon in een tak (bijvoorbeeld een inlener of onervaren collega lichter laten wegen).</div>
+      <div id="wegTakken"></div>
+    </div>
+  </div>
+
+  <!-- Takken -->
+  <div id="tab-takken" class="verborgen">
+    <div class="card">
+      <h2>Takken beheren</h2>
+      <div class="meta">Een tak valt altijd onder precies één leidinggevende (de eigenaar). Een persoon mag in meerdere takken zitten. Takken staan los van groepen. Het aanmaken en wijzigen doen admin en HR.</div>
+      <div class="balk" id="takNieuwBalk">
+        <input id="takNaam" placeholder="Naam van de tak" style="min-width:220px">
+        <select id="takEigenaar"></select>
+        <button class="primary" onclick="takAanmaken()">Tak toevoegen</button>
+      </div>
+      <div id="takLijst"></div>
+    </div>
+  </div>
+
+  <!-- Beoordelingen -->
+  <div id="tab-beoordelingen" class="verborgen">
+    <div class="card">
+      <h2>Kwaliteitsbeoordeling van WPI/MBB</h2>
+      <div class="meta">Geef afgeronde bezoeken een score van 0 tot 10. Deze beoordeling telt mee als het meetpunt "WPI kwaliteit (QHSE)". Leeg laten betekent: nog niet beoordeeld.</div>
+      <div class="balk"><label style="margin:0"><input type="checkbox" id="beoordeeldVerberg" checked onchange="laadBeoordelingen()"> Alleen onbeoordeeld</label></div>
+      <div class="scroll"><table><thead><tr><th>Datum</th><th>Uitvoerder</th><th>Soort</th><th>Score</th><th>Toelichting</th><th></th></tr></thead><tbody id="beoBody"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- Instellingen -->
+  <div id="tab-instellingen" class="verborgen">
+    <div class="card">
+      <h2>Doelstellingen</h2>
+      <div class="meta">Startwaarden volgens VCA-richtlijn. Pas aan naar het beleid van deze organisatie.</div>
+      <div class="twee">
+        <div>
+          <label>Toolboxen geven per jaar (leidinggevenden)</label><input type="number" min="0" id="inst_toolbox_geven_per_jaar">
+          <label>Toolboxen ontvangen per jaar (medewerkers)</label><input type="number" min="0" id="inst_toolbox_ontvangen_per_jaar">
+          <label>WPI minimaal per maand</label><input type="number" min="0" id="inst_wpi_min_per_maand">
+        </div>
+        <div>
+          <label>Acties: dagen vooruit tot maximale score</label><input type="number" min="1" id="inst_actie_marge_plafond_dagen">
+          <label>Acties: dagen te laat tot score 0</label><input type="number" min="1" id="inst_actie_te_laat_nul_dagen">
+        </div>
+      </div>
+      <button class="primary" style="margin-top:14px" onclick="slaInstellingenOp()">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ijxyikkwufmmvpfksarx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
+  let supabaseClient = null;
+  try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  const MEETPUNTEN = [
+    { key:'wpi.stand',          naam:'WPI: aantal t.o.v. jaardoel',  std:1.0 },
+    { key:'wpi.maandelijks',    naam:'WPI: maandelijkse regelmaat',  std:1.0 },
+    { key:'wpi.kwaliteit_qhse', naam:'WPI: kwaliteit (QHSE-oordeel)', std:2.0 },
+    { key:'wpi.kwaliteit_auto', naam:'WPI: kwaliteit (automatisch)',  std:0.5 },
+    { key:'toolbox.stand',      naam:'Toolboxen',                    std:1.0 },
+    { key:'actie.marge',        naam:'Acties: doorlooptijd',         std:1.0 },
+    { key:'niveau.hoofdlijn',   naam:'Weging van de hoofdlijn t.o.v. takken', std:1.0 },
+  ];
+  const NAAM_MP = Object.fromEntries(MEETPUNTEN.map(m => [m.key, m.naam]));
+
+  let ik = null, org = null, mijnRol = null;
+  let medewerkers = [], wegingen = [], takken = [], takLeden = [];
+
+  const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+  const toon = id => document.getElementById(id).classList.remove('verborgen');
+  const verberg = id => document.getElementById(id).classList.add('verborgen');
+  const chip = k => '<span class="chip ' + esc(k) + '">' + esc(k) + '</span>';
+  const fmt = n => n == null ? '—' : Number(n).toFixed(1).replace('.', ',');
+  const naamVan = p => p ? p.voornaam + ' ' + p.achternaam : '—';
+  function fout(t){ const e = document.getElementById('algFout'); e.textContent = t; e.classList.remove('verborgen'); verberg('algOk'); }
+  function ok(t){ const e = document.getElementById('algOk'); e.textContent = t; e.classList.remove('verborgen'); verberg('algFout'); setTimeout(() => e.classList.add('verborgen'), 3500); }
+  function wis(){ verberg('algFout'); }
+
+  async function login(){
+    const email = document.getElementById('loginEmail').value.trim();
+    const pw = document.getElementById('loginWachtwoord').value;
+    verberg('loginFout');
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password: pw });
+    if(error){ const e = document.getElementById('loginFout'); e.textContent = 'Inloggen mislukt: ' + error.message; toon('loginFout'); return; }
+    await initApp();
+  }
+  async function uitloggen(){ await supabaseClient.auth.signOut(); verberg('app-scherm'); verberg('geen-toegang'); toon('login-scherm'); }
+
+  async function initApp(){
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if(!user){ verberg('laden'); toon('login-scherm'); return; }
+    const { data: profiel } = await supabaseClient.from('profielen').select('id, voornaam, achternaam, rol, organisatie_id').eq('id', user.id).single();
+    verberg('laden'); verberg('login-scherm');
+    if(!profiel || !['admin','kam','hr'].includes(profiel.rol)){ toon('geen-toegang'); return; }
+    ik = profiel; mijnRol = profiel.rol;
+    document.getElementById('wieBenIk').textContent = naamVan(profiel) + ' · ' + profiel.rol;
+    const { data: o } = await supabaseClient.from('organisaties').select('id, naam, delta_p_actief').eq('id', profiel.organisatie_id).single();
+    org = o;
+    toon('app-scherm');
+    if(!org || !org.delta_p_actief){ toon('deltaPUit'); }
+    const { data: mw } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam, personeelsnummer, is_leidinggevende, leidinggevende_id, in_dienst')
+      .eq('organisatie_id', ik.organisatie_id).eq('in_dienst', true).order('achternaam');
+    medewerkers = mw || [];
+    bouwTabs();
+  }
+
+  const TABS = [
+    { id:'overzicht',     naam:'Overzicht',     rollen:['admin','kam'] },
+    { id:'wegingen',      naam:'Wegingen',      rollen:['admin','kam'] },
+    { id:'takken',        naam:'Takken',        rollen:['admin','kam','hr'] },
+    { id:'beoordelingen', naam:'Beoordelingen', rollen:['admin','kam'] },
+    { id:'instellingen',  naam:'Doelstellingen',rollen:['admin','kam'] },
+  ];
+  function bouwTabs(){
+    const zichtbaar = TABS.filter(t => t.rollen.includes(mijnRol));
+    document.getElementById('tabs').innerHTML = zichtbaar.map(t => '<button id="tabknop-' + t.id + '" onclick="kiesTab(\'' + t.id + '\')">' + esc(t.naam) + '</button>').join('');
+    kiesTab(zichtbaar[0].id);
+  }
+  async function kiesTab(id){
+    wis();
+    TABS.forEach(t => { verberg('tab-' + t.id); const b = document.getElementById('tabknop-' + t.id); if(b) b.classList.remove('actief'); });
+    toon('tab-' + id); const b = document.getElementById('tabknop-' + id); if(b) b.classList.add('actief');
+    if(id === 'overzicht') await laadOverzicht();
+    if(id === 'wegingen') await laadWegingen();
+    if(id === 'takken') await laadTakken();
+    if(id === 'beoordelingen') await laadBeoordelingen();
+    if(id === 'instellingen') await laadInstellingen();
+  }
+
+  // ---------- Overzicht ----------
+  async function laadOverzicht(){
+    wis();
+    const cat = document.getElementById('ovCat').value, v = document.getElementById('ovVar').value || null;
+    const { data, error } = await supabaseClient.rpc('delta_p_persoon_overzicht', { p_categorie: cat, p_variabele: v });
+    if(error){ fout(error.message); document.getElementById('ovBody').innerHTML = ''; return; }
+    document.getElementById('ovBody').innerHTML = (data || []).map(r =>
+      '<tr class="klik" onclick="toonDetail(\'' + esc(r.profiel_id) + '\',\'' + esc(r.naam).replace(/'/g, '') + '\')"><td>' + esc(r.naam) + '</td><td>' + esc(r.personeelsnummer || '') +
+      '</td><td>' + fmt(r.score) + '</td><td>' + chip(r.kleur) + '</td></tr>').join('') || '<tr><td colspan="4" class="meta">Geen personen.</td></tr>';
+    const t = await supabaseClient.rpc('delta_p_tak_overzicht');
+    document.getElementById('takOvBody').innerHTML = t.error ? '' : ((t.data || []).map(r =>
+      '<tr><td>' + esc(r.naam) + '</td><td>' + esc(r.eigenaar) + '</td><td>' + esc(r.aantal) + '</td><td>' + chip(r.kleur) + '</td></tr>').join('') || '<tr><td colspan="4" class="meta">Nog geen takken.</td></tr>');
+    const ot = await supabaseClient.rpc('delta_p_org_trend', { p_dagen: 180 });
+    document.getElementById('orgTrendBody').innerHTML = ot.error ? '' : ((ot.data || []).map(r =>
+      '<tr><td>' + esc(r.week) + '</td><td>' + fmt(r.score) + '</td><td>' + chip(r.kleur) + '</td><td>' + esc(r.personen) + '</td></tr>').join('') || '<tr><td colspan="4" class="meta">Nog geen historie. Klik op "Scores nu vastleggen".</td></tr>');
+  }
+  async function toonDetail(id, naam){
+    wis();
+    document.getElementById('detailKaart').style.display = '';
+    document.getElementById('detailTitel').textContent = naam;
+    const d = await supabaseClient.rpc('delta_p_persoon_detail', { p_profiel: id });
+    if(d.error){ fout(d.error.message); return; }
+    document.getElementById('detailBody').innerHTML = (d.data || []).map(r =>
+      '<tr><td>' + esc(NAAM_MP[r.sleutel] || r.sleutel) + '</td><td>' + fmt(r.score) + '</td><td>' + chip(r.kleur) + '</td><td>' + fmt(r.weging) + '</td></tr>').join('')
+      || '<tr><td colspan="4" class="meta">Geen data.</td></tr>';
+    const t = await supabaseClient.rpc('delta_p_persoon_trend', { p_profiel: id, p_dagen: 180 });
+    document.getElementById('trendBody').innerHTML = t.error ? '' : ((t.data || []).map(r =>
+      '<tr><td>' + esc(r.week) + '</td><td>' + fmt(r.score) + '</td><td>' + chip(r.kleur) + '</td></tr>').join('') || '<tr><td colspan="3" class="meta">Nog geen historie.</td></tr>');
+  }
+  async function historieNu(){
+    wis();
+    const { data, error } = await supabaseClient.rpc('delta_p_historie_nu');
+    if(error) fout(error.message); else ok('Scores van ' + data + ' personen vastgelegd.');
+    await laadOverzicht();
+  }
+
+  // ---------- Wegingen ----------
+  async function laadWegingenData(){
+    const w = await supabaseClient.from('delta_p_wegingen').select('*').eq('organisatie_id', ik.organisatie_id);
+    if(w.error){ fout(w.error.message); return false; }
+    wegingen = w.data || [];
+    const t = await supabaseClient.from('delta_p_takken').select('id, naam, eigenaar_id').eq('organisatie_id', ik.organisatie_id).order('naam');
+    takken = t.data || [];
+    const l = await supabaseClient.from('delta_p_tak_leden').select('tak_id, profiel_id').eq('organisatie_id', ik.organisatie_id);
+    takLeden = l.data || [];
+    return true;
+  }
+  function zoekWeging(soort, sleutel, takId, profielId){
+    return wegingen.find(w => w.soort === soort && (sleutel ? w.sleutel === sleutel : true) &&
+      (takId ? w.tak_id === takId : true) && (profielId ? w.profiel_id === profielId : !w.profiel_id || soort !== 'tak_lid'));
+  }
+  function schuifHtml(idPrefix, waarde, std, vorige, onopslaan, onreset){
+    const vo = (vorige && vorige.length) ? 'Eerder: ' + vorige.map(v => fmt(v)).join(' · ') : 'Nog niet gewijzigd';
+    return '<div class="schuif"><input type="range" min="0" max="5" step="0.1" value="' + waarde + '" id="' + idPrefix + '" oninput="document.getElementById(\'' + idPrefix + '-g\').textContent = Number(this.value).toFixed(1).replace(\'.\', \',\')">' +
+      '<span class="getal" id="' + idPrefix + '-g">' + fmt(waarde) + '</span>' +
+      '<button class="klein primary" onclick="' + onopslaan + '">Opslaan</button>' +
+      '<button class="klein" onclick="' + onreset + '">Standaard (' + fmt(std) + ')</button></div>' +
+      '<div class="meta">' + esc(vo) + '</div>';
+  }
+  async function laadWegingen(){
+    wis();
+    if(!(await laadWegingenData())) return;
+    document.getElementById('wegMeetpunten').innerHTML = MEETPUNTEN.map((m, i) => {
+      const w = zoekWeging('meetpunt', m.key) || zoekWeging('niveau', m.key);
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--border)"><b>' + esc(m.naam) + '</b>' +
+        schuifHtml('mp' + i, w ? w.waarde : m.std, w ? w.standaard : m.std, w ? w.vorige_waarden : [], 'slaMeetpuntOp(' + i + ')', 'resetMeetpunt(' + i + ')') + '</div>';
+    }).join('');
+    document.getElementById('wegTakken').innerHTML = takken.length ? takken.map((t, i) => {
+      const wt = wegingen.find(w => w.soort === 'tak' && w.tak_id === t.id);
+      const leden = takLeden.filter(l => l.tak_id === t.id).map(l => medewerkers.find(m => m.id === l.profiel_id)).filter(Boolean);
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--border)"><b>' + esc(t.naam) + '</b> <span class="meta">eigenaar ' + esc(naamVan(medewerkers.find(m => m.id === t.eigenaar_id))) + '</span>' +
+        schuifHtml('tk' + i, wt ? wt.waarde : 1, wt ? wt.standaard : 1, wt ? wt.vorige_waarden : [], 'slaTakOp(' + i + ')', 'resetTak(' + i + ')') +
+        '<details style="margin-top:6px"><summary class="meta">Personen in deze tak (' + leden.length + ')</summary>' +
+        leden.map((p, j) => {
+          const wl = wegingen.find(w => w.soort === 'tak_lid' && w.tak_id === t.id && w.profiel_id === p.id);
+          return '<div style="margin:8px 0 0 12px">' + esc(naamVan(p)) + schuifHtml('tl' + i + '_' + j, wl ? wl.waarde : 1, wl ? wl.standaard : 1, wl ? wl.vorige_waarden : [], 'slaLidOp(' + i + ',\'' + esc(p.id) + '\',\'tl' + i + '_' + j + '\')', 'resetLid(' + i + ',\'' + esc(p.id) + '\')') + '</div>';
+        }).join('') + '</details></div>';
+    }).join('') : '<div class="meta">Nog geen takken. Maak ze aan bij het tabblad Takken.</div>';
+  }
+  async function schrijfWeging(zoek, nieuw, waarde, std){
+    wis();
+    let res;
+    if(zoek) res = await supabaseClient.from('delta_p_wegingen').update({ waarde }).eq('id', zoek.id);
+    else res = await supabaseClient.from('delta_p_wegingen').insert({ organisatie_id: ik.organisatie_id, ...nieuw, waarde, standaard: std });
+    if(res.error){ fout('Opslaan mislukt: ' + res.error.message); return; }
+    ok('Opgeslagen.'); await laadWegingen();
+  }
+  const waardeVan = id => Number(document.getElementById(id).value);
+  function slaMeetpuntOp(i){ const m = MEETPUNTEN[i]; schrijfWeging(zoekWeging('meetpunt', m.key), { soort:'meetpunt', sleutel:m.key }, waardeVan('mp' + i), m.std); }
+  function resetMeetpunt(i){ const m = MEETPUNTEN[i]; schrijfWeging(zoekWeging('meetpunt', m.key), { soort:'meetpunt', sleutel:m.key }, m.std, m.std); }
+  function slaTakOp(i){ const t = takken[i]; schrijfWeging(wegingen.find(w => w.soort === 'tak' && w.tak_id === t.id), { soort:'tak', tak_id:t.id }, waardeVan('tk' + i), 1); }
+  function resetTak(i){ const t = takken[i]; schrijfWeging(wegingen.find(w => w.soort === 'tak' && w.tak_id === t.id), { soort:'tak', tak_id:t.id }, 1, 1); }
+  function slaLidOp(i, pid, sid){ const t = takken[i]; schrijfWeging(wegingen.find(w => w.soort === 'tak_lid' && w.tak_id === t.id && w.profiel_id === pid), { soort:'tak_lid', tak_id:t.id, profiel_id:pid }, waardeVan(sid), 1); }
+  function resetLid(i, pid){ const t = takken[i]; schrijfWeging(wegingen.find(w => w.soort === 'tak_lid' && w.tak_id === t.id && w.profiel_id === pid), { soort:'tak_lid', tak_id:t.id, profiel_id:pid }, 1, 1); }
+
+  // ---------- Takken ----------
+  async function laadTakken(){
+    wis();
+    const magBeheren = ['admin','hr'].includes(mijnRol);
+    document.getElementById('takNieuwBalk').style.display = magBeheren ? '' : 'none';
+    const t = await supabaseClient.from('delta_p_takken').select('id, naam, eigenaar_id').eq('organisatie_id', ik.organisatie_id).order('naam');
+    if(t.error){ fout(t.error.message); return; }
+    takken = t.data || [];
+    const l = await supabaseClient.from('delta_p_tak_leden').select('tak_id, profiel_id').eq('organisatie_id', ik.organisatie_id);
+    takLeden = l.data || [];
+    const leiders = medewerkers.filter(m => m.is_leidinggevende);
+    document.getElementById('takEigenaar').innerHTML = leiders.length
+      ? leiders.map(m => '<option value="' + esc(m.id) + '">' + esc(naamVan(m)) + '</option>').join('')
+      : '<option value="">(geen leidinggevenden gevonden)</option>';
+    document.getElementById('takLijst').innerHTML = takken.length ? takken.map((t, i) => {
+      const ids = new Set(takLeden.filter(x => x.tak_id === t.id).map(x => x.profiel_id));
+      const eig = leiders.map(m => '<option value="' + esc(m.id) + '"' + (m.id === t.eigenaar_id ? ' selected' : '') + '>' + esc(naamVan(m)) + '</option>').join('');
+      return '<div style="padding:12px 0;border-top:1px solid var(--border)"><div class="balk" style="margin-top:0"><b>' + esc(t.naam) + '</b>' +
+        (magBeheren ? '<select id="eig' + i + '" onchange="wijzigEigenaar(' + i + ')">' + eig + '</select><button class="klein gevaar" onclick="takVerwijderen(' + i + ')">Verwijderen</button>'
+                    : '<span class="meta">eigenaar ' + esc(naamVan(medewerkers.find(m => m.id === t.eigenaar_id))) + '</span>') + '</div>' +
+        '<details><summary class="meta">Personen in de tak (' + ids.size + ')</summary><div class="ledenlijst">' +
+        medewerkers.map(m => '<label><input type="checkbox" ' + (ids.has(m.id) ? 'checked ' : '') + (magBeheren ? '' : 'disabled ') +
+          'onchange="ledenWissel(' + i + ',\'' + esc(m.id) + '\',this.checked)"> ' + esc(naamVan(m)) + '</label>').join('') + '</div></details></div>';
+    }).join('') : '<div class="meta">Nog geen takken.</div>';
+  }
+  async function takAanmaken(){
+    wis();
+    const naam = document.getElementById('takNaam').value.trim(), eig = document.getElementById('takEigenaar').value;
+    if(!naam || !eig){ fout('Vul een naam in en kies een eigenaar.'); return; }
+    const { error } = await supabaseClient.from('delta_p_takken').insert({ organisatie_id: ik.organisatie_id, naam, eigenaar_id: eig });
+    if(error){ fout(error.code === '23505' ? 'Er bestaat al een tak met deze naam.' : error.message); return; }
+    document.getElementById('takNaam').value = ''; ok('Tak aangemaakt.'); await laadTakken();
+  }
+  async function wijzigEigenaar(i){
+    wis();
+    const { error } = await supabaseClient.from('delta_p_takken').update({ eigenaar_id: document.getElementById('eig' + i).value }).eq('id', takken[i].id);
+    if(error) fout(error.message); else ok('Eigenaar gewijzigd.');
+    await laadTakken();
+  }
+  async function takVerwijderen(i){
+    if(!confirm('Tak "' + takken[i].naam + '" verwijderen? De wegingen van deze tak verdwijnen ook. Personen blijven bestaan.')) return;
+    wis();
+    const { error } = await supabaseClient.from('delta_p_takken').delete().eq('id', takken[i].id);
+    if(error) fout(error.message); else ok('Tak verwijderd.');
+    await laadTakken();
+  }
+  async function ledenWissel(i, pid, aan){
+    wis();
+    const t = takken[i];
+    const res = aan
+      ? await supabaseClient.from('delta_p_tak_leden').insert({ tak_id: t.id, profiel_id: pid, organisatie_id: ik.organisatie_id })
+      : await supabaseClient.from('delta_p_tak_leden').delete().eq('tak_id', t.id).eq('profiel_id', pid);
+    if(res.error){ fout(res.error.message); await laadTakken(); return; }
+    ok(aan ? 'Toegevoegd.' : 'Verwijderd.');
+    const l = await supabaseClient.from('delta_p_tak_leden').select('tak_id, profiel_id').eq('organisatie_id', ik.organisatie_id);
+    takLeden = l.data || [];
+  }
+
+  // ---------- Beoordelingen ----------
+  let bezoeken = [];
+  async function laadBeoordelingen(){
+    wis();
+    const b = await supabaseClient.from('wpi_bezoeken').select('id, aangemaakt_op, uitvoerder_id, formulier_id')
+      .eq('organisatie_id', ik.organisatie_id).eq('afgerond', true).order('aangemaakt_op', { ascending:false }).limit(150);
+    if(b.error){ fout(b.error.message); return; }
+    const f = await supabaseClient.from('wpi_formulieren').select('id, soort');
+    const soortVan = Object.fromEntries((f.data || []).map(x => [x.id, x.soort]));
+    const o = await supabaseClient.from('delta_p_beoordelingen').select('bezoek_id, score, toelichting');
+    const beo = Object.fromEntries((o.data || []).map(x => [x.bezoek_id, x]));
+    const alleenNieuw = document.getElementById('beoordeeldVerberg').checked;
+    bezoeken = (b.data || []).filter(x => !alleenNieuw || !beo[x.id]);
+    document.getElementById('beoBody').innerHTML = bezoeken.map((x, i) => {
+      const be = beo[x.id];
+      return '<tr><td>' + esc(String(x.aangemaakt_op).slice(0, 10)) + '</td><td>' + esc(naamVan(medewerkers.find(m => m.id === x.uitvoerder_id))) + '</td><td>' + esc((soortVan[x.formulier_id] || '').toUpperCase()) +
+        '</td><td><input type="number" min="0" max="10" step="0.5" style="width:70px" id="bs' + i + '" value="' + (be ? be.score : '') + '"></td>' +
+        '<td><input type="text" style="width:240px" id="bt' + i + '" value="' + esc(be ? be.toelichting || '' : '') + '"></td>' +
+        '<td><button class="klein primary" onclick="slaBeoordelingOp(' + i + ')">Opslaan</button></td></tr>';
+    }).join('') || '<tr><td colspan="6" class="meta">Geen bezoeken om te beoordelen.</td></tr>';
+  }
+  async function slaBeoordelingOp(i){
+    wis();
+    const x = bezoeken[i];
+    const s = Number(document.getElementById('bs' + i).value.replace ? document.getElementById('bs' + i).value.replace(',', '.') : document.getElementById('bs' + i).value);
+    if(document.getElementById('bs' + i).value === '' || !(s >= 0 && s <= 10)){ fout('Vul een score van 0 tot 10 in.'); return; }
+    const { error } = await supabaseClient.from('delta_p_beoordelingen').upsert({
+      bezoek_id: x.id, organisatie_id: ik.organisatie_id, score: s,
+      toelichting: document.getElementById('bt' + i).value.trim() || null, beoordeeld_door: ik.id, beoordeeld_op: new Date().toISOString()
+    }, { onConflict: 'bezoek_id' });
+    if(error) fout(error.message); else ok('Beoordeling opgeslagen.');
+  }
+
+  // ---------- Instellingen ----------
+  const INST = ['toolbox_geven_per_jaar','toolbox_ontvangen_per_jaar','wpi_min_per_maand','actie_marge_plafond_dagen','actie_te_laat_nul_dagen'];
+  const INST_STD = { toolbox_geven_per_jaar:12, toolbox_ontvangen_per_jaar:10, wpi_min_per_maand:1, actie_marge_plafond_dagen:14, actie_te_laat_nul_dagen:14 };
+  async function laadInstellingen(){
+    wis();
+    const { data, error } = await supabaseClient.from('delta_p_instellingen').select('*').eq('organisatie_id', ik.organisatie_id).maybeSingle();
+    if(error){ fout(error.message); return; }
+    INST.forEach(k => { document.getElementById('inst_' + k).value = data ? data[k] : INST_STD[k]; });
+  }
+  async function slaInstellingenOp(){
+    wis();
+    const rij = { organisatie_id: ik.organisatie_id };
+    for(const k of INST){
+      const v = Number(document.getElementById('inst_' + k).value);
+      if(!Number.isInteger(v) || v < 0 || (k.startsWith('actie') && v < 1)){ fout('Controleer de waarden: hele getallen, dagen minimaal 1.'); return; }
+      rij[k] = v;
+    }
+    const { error } = await supabaseClient.from('delta_p_instellingen').upsert(rij, { onConflict: 'organisatie_id' });
+    if(error) fout(error.message); else ok('Doelstellingen opgeslagen.');
+  }
+
+  supabaseClient.auth.getSession().then(({ data:{ session } }) => {
+    if(session) initApp(); else { verberg('laden'); toon('login-scherm'); }
+  });
+</script>
+</body>
+</html>
