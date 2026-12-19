@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>Delta P — Testlab</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
+    --accent:#2f6f5e; --amber:#b57a10; --amber-dim:#f6e3bd;
+    --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468; --green-dim:#d3f1e3;
+    --k-zwart:#1c1d1b; --k-rood:#c0392b; --k-oranje:#e07b1a; --k-geel:#e8c21a; --k-groen:#1c9468; --k-blauw:#2a6fdb;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
+  .wrap{ max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+  .eyebrow{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); margin-bottom:4px; }
+  h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
+  h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:18px; margin:0 0 6px; }
+  .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; gap:12px; }
+  .whoami{ font-size:12.5px; color:var(--text-soft); }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:8px 13px; font-size:13px; font-weight:500; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  input, select{ font-family:'Inter',sans-serif; font-size:13.5px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fafaf9; }
+  label{ display:block; font-size:12.5px; font-weight:600; margin:12px 0 5px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:14px; }
+  .waarschuwing{ background:var(--amber-dim); color:#6b4a07; font-size:13px; padding:10px 12px; border-radius:8px; margin-bottom:14px; }
+  .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
+  .melding{ background:var(--green-dim); color:var(--green); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
+  .meta{ font-size:12px; color:var(--text-soft); }
+  .verborgen{ display:none; }
+  #login-scherm{ max-width:400px; margin:80px auto; }
+  .scroll{ overflow-x:auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; }
+  th{ text-align:left; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); padding:6px 8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  td{ padding:5px 8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  td input[type=number]{ width:64px; padding:5px 6px; text-align:right; }
+  td.leider{ font-weight:600; }
+  .chip{ display:inline-block; min-width:62px; text-align:center; padding:3px 10px; border-radius:12px; font-size:12px; font-weight:600; color:#fff; }
+  .chip.zwart{ background:var(--k-zwart); } .chip.rood{ background:var(--k-rood); } .chip.oranje{ background:var(--k-oranje); }
+  .chip.geel{ background:var(--k-geel); color:#2a2300; } .chip.groen{ background:var(--k-groen); } .chip.blauw{ background:var(--k-blauw); }
+  .balk{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  .balk select, .balk input{ margin:0; }
+</style>
+</head>
+<body>
+
+<div id="laden" class="wrap"><div class="meta">Laden…</div></div>
+
+<div id="login-scherm" class="wrap verborgen">
+  <div class="eyebrow">QHSE-systeem</div>
+  <h1 style="margin-bottom:18px">Inloggen</h1>
+  <div class="card">
+    <label>E-mailadres</label>
+    <input type="email" id="loginEmail" style="width:100%">
+    <label>Wachtwoord</label>
+    <input type="password" id="loginWachtwoord" style="width:100%">
+    <button class="primary" style="width:100%; margin-top:16px" onclick="login()">Inloggen</button>
+    <div class="fout verborgen" id="loginFout"></div>
+  </div>
+</div>
+
+<div id="geen-toegang" class="wrap verborgen">
+  <div class="card">Dit scherm is alleen voor de platformbeheerder.</div>
+</div>
+
+<div id="app-scherm" class="wrap verborgen">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">Delta P</div>
+      <h1>Testlab</h1>
+      <div class="whoami" id="wieBenIk"></div>
+    </div>
+    <button onclick="uitloggen()">Uitloggen</button>
+  </div>
+
+  <div class="waarschuwing">
+    Alleen voor jouw eigen testomgeving. Dit zijn fictieve personen; wat je hier invult, wordt direct opgeslagen
+    en bepaalt hun score. Klanten zien dit scherm niet en worden hier niet door beïnvloed.
+  </div>
+  <div class="fout verborgen" id="deltaPUit">Delta P staat nog uit in jouw organisatie. Zet het aan bij Instellingen → Delta P, anders kunnen de totaalscores en het leidinggevendenoverzicht niet worden berekend.</div>
+
+  <div class="card">
+    <h2>Scores per persoon</h2>
+    <div class="meta">Vul per meetpunt een score van 0 tot 10 in (punt of komma). Leeg laten betekent: geen data voor dat meetpunt. De kolom Totaal en de kleur laten zien wat QHSE/admin ziet, met de standaardwegingen.</div>
+    <div class="balk">
+      <button onclick="willekeurigVullen()">🎲 Willekeurig vullen</button>
+      <span class="meta">of alle personen op</span>
+      <input type="number" id="alleWaarde" min="0" max="10" step="0.1" value="7.5" style="width:80px">
+      <button onclick="alleOpWaarde()">Zet alle personen op deze waarde</button>
+    </div>
+    <div class="fout verborgen" id="tabelFout"></div>
+    <div class="scroll" style="margin-top:12px">
+      <table>
+        <thead><tr id="tabelKop"></tr></thead>
+        <tbody id="tabelBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Bekijk als leidinggevende</h2>
+    <div class="meta">Zo ziet een leidinggevende het: alleen kleuren, nooit een cijfer en nooit per persoon. Minder dan 3 personen met data is zwart, bij 3 of 4 alleen het totaal, vanaf 5 werken de filters.</div>
+    <div class="balk">
+      <select id="alsLeider" onchange="toonAls()"></select>
+      <select id="alsCategorie" onchange="toonAls()">
+        <option value="totaal">Totaal</option>
+        <option value="wpi">WPI</option>
+        <option value="toolbox">Toolboxen</option>
+        <option value="actie">Acties</option>
+      </select>
+      <select id="alsVariabele" onchange="toonAls()">
+        <option value="">Alle variabelen</option>
+        <option value="kwaliteit">Kwaliteit</option>
+        <option value="doorlooptijd">Doorlooptijd</option>
+        <option value="stand">Stand t.o.v. quotum</option>
+      </select>
+    </div>
+    <div class="fout verborgen" id="alsFout"></div>
+    <div class="scroll" style="margin-top:12px">
+      <table>
+        <thead><tr><th>Onderdeel</th><th>Kleur</th><th>Personen met data</th><th>Filters beschikbaar</th></tr></thead>
+        <tbody id="alsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ijxyikkwufmmvpfksarx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
+  let supabaseClient = null;
+  try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  const MEETPUNTEN = [
+    { key:'wpi.stand',          kort:'WPI aantal' },
+    { key:'wpi.maandelijks',    kort:'WPI per maand' },
+    { key:'wpi.kwaliteit_qhse', kort:'WPI kwaliteit (QHSE)' },
+    { key:'wpi.kwaliteit_auto', kort:'WPI kwaliteit (auto)' },
+    { key:'toolbox.stand',      kort:'Toolboxen' },
+    { key:'actie.marge',        kort:'Acties doorlooptijd' },
+  ];
+
+  let huidigProfiel = null;
+  let huidigeOrganisatie = null;
+  let personen = [];          // fictieve personen
+  let scores = {};            // profiel_id -> { sleutel: waarde }
+  let totalen = {};           // profiel_id -> { score, kleur }
+
+  function esc(t){ const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+  function toon(id){ document.getElementById(id).classList.remove('verborgen'); }
+  function verberg(id){ document.getElementById(id).classList.add('verborgen'); }
+  function meld(elId, tekst){ const el = document.getElementById(elId); el.textContent = tekst; el.classList.remove('verborgen'); }
+  function chip(kleur){ return '<span class="chip ' + esc(kleur) + '">' + esc(kleur) + '</span>'; }
+  function naarGetal(tekst){
+    const t = String(tekst).trim().replace(',', '.');
+    if(t === '') return null;
+    const g = Number(t);
+    return Number.isFinite(g) ? g : NaN;
+  }
+
+  async function login(){
+    const email = document.getElementById('loginEmail').value.trim();
+    const wachtwoord = document.getElementById('loginWachtwoord').value;
+    verberg('loginFout');
+    if(!supabaseClient){ meld('loginFout', 'Supabase niet geladen.'); return; }
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password: wachtwoord });
+    if(error){ meld('loginFout', 'Inloggen mislukt: ' + error.message); return; }
+    await initApp();
+  }
+  async function uitloggen(){
+    await supabaseClient.auth.signOut();
+    verberg('app-scherm'); verberg('geen-toegang'); toon('login-scherm');
+  }
+
+  async function initApp(){
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if(!user){ verberg('laden'); toon('login-scherm'); return; }
+    const { data: profiel } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam, rol, organisatie_id').eq('id', user.id).single();
+    verberg('laden'); verberg('login-scherm');
+    const { data: pb } = await supabaseClient.from('platform_beheerders').select('id').eq('profiel_id', user.id).maybeSingle();
+    if(!profiel || !pb){ toon('geen-toegang'); return; }
+    huidigProfiel = profiel;
+    document.getElementById('wieBenIk').textContent = profiel.voornaam + ' ' + profiel.achternaam + ' · ' + profiel.rol;
+    const { data: org } = await supabaseClient.from('organisaties').select('id, naam, delta_p_actief').eq('id', profiel.organisatie_id).single();
+    huidigeOrganisatie = org;
+    toon('app-scherm');
+    if(!org || !org.delta_p_actief) toon('deltaPUit'); else verberg('deltaPUit');
+    await laadPersonen();
+  }
+
+  async function laadPersonen(){
+    verberg('tabelFout');
+    const { data, error } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam, personeelsnummer, is_leidinggevende, leidinggevende_id')
+      .eq('organisatie_id', huidigProfiel.organisatie_id).eq('voornaam', 'Fictief')
+      .order('personeelsnummer');
+    if(error){ meld('tabelFout', 'Kon personen niet laden: ' + error.message); return; }
+    personen = data || [];
+    if(!personen.length){
+      meld('tabelFout', 'Geen fictieve personen gevonden. Draai eerst migratie 097 in Supabase.');
+      return;
+    }
+    const ids = personen.map(p => p.id);
+    const { data: sc, error: scFout } = await supabaseClient.from('delta_p_test_scores').select('profiel_id, sleutel, score').in('profiel_id', ids);
+    if(scFout){ meld('tabelFout', 'Kon testscores niet laden: ' + scFout.message); return; }
+    scores = {};
+    (sc || []).forEach(r => { (scores[r.profiel_id] = scores[r.profiel_id] || {})[r.sleutel] = Number(r.score); });
+    vulLeiderLijst();
+    renderTabel();
+    await ververseTotalen();
+    await toonAls();
+  }
+
+  function naamVan(p){ return p.voornaam + ' ' + p.achternaam; }
+
+  function renderTabel(){
+    document.getElementById('tabelKop').innerHTML =
+      '<th>Persoon</th><th>Valt onder</th>' + MEETPUNTEN.map(m => '<th>' + esc(m.kort) + '</th>').join('') + '<th>Totaal</th><th>Kleur</th>';
+    const byId = Object.fromEntries(personen.map(p => [p.id, p]));
+    document.getElementById('tabelBody').innerHTML = personen.map(p => {
+      const leider = p.leidinggevende_id && byId[p.leidinggevende_id] ? naamVan(byId[p.leidinggevende_id]) : '—';
+      const cellen = MEETPUNTEN.map(m => {
+        const w = (scores[p.id] || {})[m.key];
+        return '<td><input type="number" min="0" max="10" step="0.1" value="' + (w == null ? '' : w) + '"' +
+               ' data-profiel="' + esc(p.id) + '" data-sleutel="' + esc(m.key) + '" onchange="opslaanCel(this)"></td>';
+      }).join('');
+      return '<tr><td class="' + (p.is_leidinggevende ? 'leider' : '') + '">' + esc(naamVan(p)) + (p.is_leidinggevende ? ' 👤' : '') + '</td>' +
+             '<td>' + esc(leider) + '</td>' + cellen +
+             '<td id="tot-' + esc(p.id) + '"></td><td id="kl-' + esc(p.id) + '"></td></tr>';
+    }).join('');
+    toonTotalen();
+  }
+
+  function toonTotalen(){
+    personen.forEach(p => {
+      const t = totalen[p.id];
+      const totEl = document.getElementById('tot-' + p.id), klEl = document.getElementById('kl-' + p.id);
+      if(!totEl || !klEl) return;
+      totEl.textContent = t && t.score != null ? Number(t.score).toFixed(1).replace('.', ',') : '—';
+      klEl.innerHTML = t ? chip(t.kleur) : '';
+    });
+  }
+
+  async function ververseTotalen(){
+    const { data, error } = await supabaseClient.rpc('delta_p_persoon_overzicht', { p_categorie: 'totaal', p_variabele: null });
+    if(error){
+      totalen = {};
+      toonTotalen();
+      if(huidigeOrganisatie && huidigeOrganisatie.delta_p_actief) meld('tabelFout', 'Totalen konden niet worden berekend: ' + error.message);
+      return;
+    }
+    totalen = {};
+    (data || []).forEach(r => { totalen[r.profiel_id] = { score: r.score, kleur: r.kleur }; });
+    toonTotalen();
+  }
+
+  async function opslaanCel(input){
+    verberg('tabelFout');
+    const profielId = input.dataset.profiel, sleutel = input.dataset.sleutel;
+    const waarde = naarGetal(input.value);
+    if(Number.isNaN(waarde) || (waarde !== null && (waarde < 0 || waarde > 10))){
+      meld('tabelFout', 'Vul een getal van 0 tot 10 in (of laat leeg).');
+      input.value = (scores[profielId] || {})[sleutel] ?? '';
+      return;
+    }
+    if(waarde === null){
+      const { error } = await supabaseClient.from('delta_p_test_scores').delete().eq('profiel_id', profielId).eq('sleutel', sleutel);
+      if(error){ meld('tabelFout', 'Opslaan mislukt: ' + error.message); return; }
+      if(scores[profielId]) delete scores[profielId][sleutel];
+    } else {
+      const { error } = await supabaseClient.from('delta_p_test_scores').upsert({ profiel_id: profielId, sleutel, score: waarde }, { onConflict: 'profiel_id,sleutel' });
+      if(error){ meld('tabelFout', 'Opslaan mislukt: ' + error.message); return; }
+      (scores[profielId] = scores[profielId] || {})[sleutel] = waarde;
+    }
+    await ververseTotalen();
+    await toonAls();
+  }
+
+  // Alles vervangen in één keer. Elke persoon houdt minstens "WPI aantal", anders valt hij terug op echte gegevens.
+  async function schrijfAlles(nieuw){
+    verberg('tabelFout');
+    const ids = personen.map(p => p.id);
+    const del = await supabaseClient.from('delta_p_test_scores').delete().in('profiel_id', ids);
+    if(del.error){ meld('tabelFout', 'Opslaan mislukt: ' + del.error.message); return; }
+    const rijen = [];
+    ids.forEach(id => Object.entries(nieuw[id] || {}).forEach(([sleutel, score]) => rijen.push({ profiel_id: id, sleutel, score })));
+    if(rijen.length){
+      const ins = await supabaseClient.from('delta_p_test_scores').insert(rijen);
+      if(ins.error){ meld('tabelFout', 'Opslaan mislukt: ' + ins.error.message); }
+    }
+    await laadPersonen();
+  }
+
+  async function willekeurigVullen(){
+    if(!confirm('Alle scores van de fictieve personen vervangen door willekeurige waarden?')) return;
+    const nieuw = {};
+    personen.forEach(p => {
+      nieuw[p.id] = {};
+      MEETPUNTEN.forEach(m => {
+        if(m.key !== 'wpi.stand' && Math.random() < 0.1) return;
+        nieuw[p.id][m.key] = Math.random() < 0.06 ? 10 : Math.round((2 + Math.random() * 8) * 10) / 10;
+      });
+    });
+    await schrijfAlles(nieuw);
+  }
+
+  async function alleOpWaarde(){
+    const w = naarGetal(document.getElementById('alleWaarde').value);
+    if(w === null || Number.isNaN(w) || w < 0 || w > 10){ meld('tabelFout', 'Vul een getal van 0 tot 10 in.'); return; }
+    const nieuw = {};
+    personen.forEach(p => { nieuw[p.id] = {}; MEETPUNTEN.forEach(m => { nieuw[p.id][m.key] = w; }); });
+    await schrijfAlles(nieuw);
+  }
+
+  function vulLeiderLijst(){
+    const sel = document.getElementById('alsLeider');
+    const vorige = sel.value;
+    sel.innerHTML = personen.filter(p => p.is_leidinggevende)
+      .map(p => '<option value="' + esc(p.id) + '">' + esc(naamVan(p)) + '</option>').join('');
+    if(vorige) sel.value = vorige;
+  }
+
+  async function toonAls(){
+    verberg('alsFout');
+    const body = document.getElementById('alsBody');
+    const leider = document.getElementById('alsLeider').value;
+    if(!leider){ body.innerHTML = ''; return; }
+    const cat = document.getElementById('alsCategorie').value;
+    const variabele = document.getElementById('alsVariabele').value || null;
+    const { data, error } = await supabaseClient.rpc('delta_p_mijn_overzicht', { p_categorie: cat, p_variabele: variabele, p_als: leider });
+    if(error){ body.innerHTML = ''; meld('alsFout', error.message); return; }
+    body.innerHTML = (data || []).map(r =>
+      '<tr><td>' + esc(r.naam) + '</td><td>' + chip(r.kleur) + '</td><td>' + (r.aantal == null ? '—' : esc(r.aantal)) +
+      '</td><td>' + (r.filters_beschikbaar ? 'ja' : 'nee') + '</td></tr>').join('');
+  }
+
+  supabaseClient.auth.getSession().then(({ data:{ session } }) => {
+    if(session) initApp(); else { verberg('laden'); toon('login-scherm'); }
+  });
+</script>
+</body>
+</html>
