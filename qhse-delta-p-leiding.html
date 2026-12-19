@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>Delta P — Mijn team</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
+    --accent:#2f6f5e; --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468; --green-dim:#d3f1e3;
+    --k-zwart:#1c1d1b; --k-rood:#c0392b; --k-oranje:#e07b1a; --k-geel:#e8c21a; --k-groen:#1c9468; --k-blauw:#2a6fdb;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
+  .wrap{ max-width:900px; margin:0 auto; padding:22px 20px 60px; }
+  .eyebrow{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); margin-bottom:4px; }
+  h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
+  h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:18px; margin:0 0 6px; }
+  .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; gap:12px; }
+  .whoami{ font-size:12.5px; color:var(--text-soft); }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:7px 12px; font-size:13px; font-weight:500; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.klein{ padding:4px 9px; font-size:12px; }
+  button.gevaar{ color:var(--red); }
+  input, select{ font-family:'Inter',sans-serif; font-size:13.5px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:#fafaf9; }
+  label{ display:block; font-size:12.5px; font-weight:600; margin:10px 0 4px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:9px 12px; border-radius:8px; margin-top:10px; }
+  .melding{ background:var(--green-dim); color:var(--green); font-size:13px; padding:9px 12px; border-radius:8px; margin-top:10px; }
+  .meta{ font-size:12px; color:var(--text-soft); }
+  .verborgen{ display:none; }
+  #login-scherm{ max-width:400px; margin:80px auto; }
+  table{ border-collapse:collapse; width:100%; font-size:13px; }
+  th{ text-align:left; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); padding:6px 8px; border-bottom:1px solid var(--border); }
+  td{ padding:6px 8px; border-bottom:1px solid var(--border); }
+  .tabs{ display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .balk{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  .banner{ position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:12px; background:#1c1d1b; color:#fff; padding:9px 16px; font-size:13px; }
+  .banner .strip{ display:flex; flex-shrink:0; border-radius:4px; overflow:hidden; }
+  .banner .strip i{ display:block; width:14px; height:14px; }
+  .tegels{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-top:12px; }
+  .tegel{ border-radius:12px; padding:18px 16px; color:#fff; min-height:96px; display:flex; flex-direction:column; justify-content:space-between; }
+  .tegel.zwart{ background:var(--k-zwart); } .tegel.rood{ background:var(--k-rood); } .tegel.oranje{ background:var(--k-oranje); }
+  .tegel.geel{ background:var(--k-geel); color:#2a2300; } .tegel.groen{ background:var(--k-groen); } .tegel.blauw{ background:var(--k-blauw); }
+  .tegel b{ font-family:'Oswald',sans-serif; font-size:16px; font-weight:600; }
+  .tegel span{ font-size:12px; opacity:.9; }
+  .legenda{ display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--text-soft); margin-top:14px; }
+  .legenda i{ display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+
+<div class="banner">
+  <span class="strip"><i style="background:#1c1d1b;border:1px solid #555"></i><i style="background:#c0392b"></i><i style="background:#e07b1a"></i><i style="background:#e8c21a"></i><i style="background:#1c9468"></i><i style="background:#2a6fdb"></i></span>
+  <span><b>Dit is een coachingsinstrument, geen beoordelingsinstrument.</b> Het is een indicatie, gebaseerd op meerdere variabelen.</span>
+</div>
+
+<div id="laden" class="wrap"><div class="meta">Laden…</div></div>
+
+<div id="login-scherm" class="wrap verborgen">
+  <div class="eyebrow">QHSE-systeem</div>
+  <h1 style="margin-bottom:18px">Inloggen</h1>
+  <div class="card">
+    <label>E-mailadres</label><input type="email" id="loginEmail" style="width:100%">
+    <label>Wachtwoord</label><input type="password" id="loginWachtwoord" style="width:100%">
+    <button class="primary" style="width:100%; margin-top:16px" onclick="login()">Inloggen</button>
+    <div class="fout verborgen" id="loginFout"></div>
+  </div>
+</div>
+
+<div id="geen-toegang" class="wrap verborgen"><div class="card" id="geenToegangTekst"></div></div>
+
+<div id="app-scherm" class="wrap verborgen">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">Delta P</div>
+      <h1>Mijn team</h1>
+      <div class="whoami" id="wieBenIk"></div>
+    </div>
+    <button onclick="uitloggen()">Uitloggen</button>
+  </div>
+  <div class="tabs">
+    <button id="tabknop-overzicht" onclick="kiesTab('overzicht')">Overzicht</button>
+    <button id="tabknop-afwezigheid" onclick="kiesTab('afwezigheid')">Afwezigheid</button>
+  </div>
+  <div class="fout verborgen" id="algFout"></div>
+  <div class="melding verborgen" id="algOk"></div>
+
+  <div id="tab-overzicht" class="verborgen">
+    <div class="card">
+      <h2>Hoe staat mijn team ervoor?</h2>
+      <div class="meta">Je ziet kleuren voor het geheel, nooit cijfers of scores van personen. Een kleur wordt pas getoond vanaf 3 personen met gegevens. Vanaf 5 personen kun je filteren op een onderwerp. Zo blijft niemand individueel herkenbaar.</div>
+      <div class="balk">
+        <select id="ovCat" onchange="laadOverzicht()">
+          <option value="totaal">Totaal</option><option value="wpi">WPI</option><option value="toolbox">Toolboxen</option><option value="actie">Acties</option>
+        </select>
+        <select id="ovVar" onchange="laadOverzicht()">
+          <option value="">Alle onderwerpen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Aantal t.o.v. doel</option>
+        </select>
+      </div>
+      <div class="tegels" id="tegels"></div>
+      <div class="legenda">
+        <span><i style="background:#1c1d1b"></i>Geen gegevens of te weinig personen</span>
+        <span><i style="background:#c0392b"></i>Rood: veel aandacht nodig</span>
+        <span><i style="background:#e07b1a"></i>Oranje</span>
+        <span><i style="background:#e8c21a"></i>Geel</span>
+        <span><i style="background:#1c9468"></i>Groen: goed</span>
+        <span><i style="background:#2a6fdb"></i>Blauw: alles gehaald</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-afwezigheid" class="verborgen">
+    <div class="card">
+      <h2>Afwezigheid invullen</h2>
+      <div class="meta">Vul ziekte of verlof in van je directe medewerkers (en van jezelf). Het doel voor het jaar en de maandelijkse eis worden dan naar rato aangepast, zodat niemand benadeeld wordt. De reden hoef je niet toe te lichten.</div>
+      <div class="balk">
+        <select id="afPersoon"></select>
+        <select id="afSoort"><option value="verlof">Verlof</option><option value="ziekte">Ziekte</option></select>
+        <label style="margin:0">Van <input type="date" id="afVan"></label>
+        <label style="margin:0">Tot en met <input type="date" id="afTot"></label>
+        <button class="primary" onclick="afwezigheidToevoegen()">Toevoegen</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Ingevulde afwezigheid</h2>
+      <table><thead><tr><th>Persoon</th><th>Soort</th><th>Van</th><th>Tot en met</th><th></th></tr></thead><tbody id="afBody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ijxyikkwufmmvpfksarx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
+  let supabaseClient = null;
+  try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  let ik = null, mensen = [];
+  const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+  const toon = id => document.getElementById(id).classList.remove('verborgen');
+  const verberg = id => document.getElementById(id).classList.add('verborgen');
+  const naamVan = p => p ? p.voornaam + ' ' + p.achternaam : '—';
+  function fout(t){ const e = document.getElementById('algFout'); e.textContent = t; e.classList.remove('verborgen'); verberg('algOk'); }
+  function ok(t){ const e = document.getElementById('algOk'); e.textContent = t; e.classList.remove('verborgen'); verberg('algFout'); setTimeout(() => e.classList.add('verborgen'), 3500); }
+  const wis = () => verberg('algFout');
+  function geenToegang(tekst){ document.getElementById('geenToegangTekst').textContent = tekst; toon('geen-toegang'); }
+
+  async function login(){
+    verberg('loginFout');
+    const { error } = await supabaseClient.auth.signInWithPassword({
+      email: document.getElementById('loginEmail').value.trim(), password: document.getElementById('loginWachtwoord').value });
+    if(error){ const e = document.getElementById('loginFout'); e.textContent = 'Inloggen mislukt: ' + error.message; toon('loginFout'); return; }
+    await initApp();
+  }
+  async function uitloggen(){ await supabaseClient.auth.signOut(); verberg('app-scherm'); verberg('geen-toegang'); toon('login-scherm'); }
+
+  async function initApp(){
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if(!user){ verberg('laden'); toon('login-scherm'); return; }
+    const { data: profiel } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam, rol, organisatie_id, is_leidinggevende').eq('id', user.id).single();
+    verberg('laden'); verberg('login-scherm');
+    if(!profiel){ geenToegang('Profiel niet gevonden.'); return; }
+    const { data: org } = await supabaseClient.from('organisaties').select('delta_p_actief').eq('id', profiel.organisatie_id).single();
+    if(!org || !org.delta_p_actief){ geenToegang('Delta P staat niet aan in jouw organisatie.'); return; }
+    if(!profiel.is_leidinggevende){ geenToegang('Dit scherm is voor leidinggevenden.'); return; }
+    ik = profiel;
+    document.getElementById('wieBenIk').textContent = naamVan(profiel);
+    const { data: dir } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam').eq('leidinggevende_id', profiel.id).eq('in_dienst', true).order('achternaam');
+    mensen = [{ id: profiel.id, voornaam: profiel.voornaam, achternaam: profiel.achternaam + ' (ikzelf)' }].concat(dir || []);
+    document.getElementById('afPersoon').innerHTML = mensen.map(m => '<option value="' + esc(m.id) + '">' + esc(naamVan(m)) + '</option>').join('');
+    toon('app-scherm');
+    kiesTab('overzicht');
+  }
+
+  async function kiesTab(id){
+    wis();
+    ['overzicht','afwezigheid'].forEach(t => { verberg('tab-' + t); document.getElementById('tabknop-' + t).classList.remove('actief'); });
+    toon('tab-' + id); document.getElementById('tabknop-' + id).classList.add('actief');
+    if(id === 'overzicht') await laadOverzicht(); else await laadAfwezigheid();
+  }
+
+  const KLEURTEKST = { zwart:'Geen gegevens of te weinig personen', rood:'Rood', oranje:'Oranje', geel:'Geel', groen:'Groen', blauw:'Blauw' };
+  async function laadOverzicht(){
+    wis();
+    const cat = document.getElementById('ovCat').value, v = document.getElementById('ovVar').value || null;
+    const { data, error } = await supabaseClient.rpc('delta_p_mijn_overzicht', { p_categorie: cat, p_variabele: v });
+    if(error){ fout(error.message); document.getElementById('tegels').innerHTML = ''; return; }
+    const rijen = data || [];
+    const filtersMogelijk = rijen.some(r => r.soort === 'totaal' && r.filters_beschikbaar);
+    document.getElementById('ovCat').disabled = !filtersMogelijk && cat === 'totaal';
+    document.getElementById('ovVar').disabled = !filtersMogelijk && !v;
+    document.getElementById('tegels').innerHTML = rijen.map(r =>
+      '<div class="tegel ' + esc(r.kleur) + '"><b>' + esc(r.naam) + '</b><span>' + esc(KLEURTEKST[r.kleur] || r.kleur) + '</span></div>').join('')
+      || '<div class="meta">Nog geen onderdelen om te tonen.</div>';
+  }
+
+  async function laadAfwezigheid(){
+    wis();
+    const ids = mensen.map(m => m.id);
+    const { data, error } = await supabaseClient.from('delta_p_afwezigheid').select('id, profiel_id, soort, van, tot').in('profiel_id', ids).order('van', { ascending:false });
+    if(error){ fout(error.message); return; }
+    document.getElementById('afBody').innerHTML = (data || []).map(r =>
+      '<tr><td>' + esc(naamVan(mensen.find(m => m.id === r.profiel_id))) + '</td><td>' + (r.soort === 'ziekte' ? 'Ziekte' : 'Verlof') +
+      '</td><td>' + esc(r.van) + '</td><td>' + esc(r.tot) + '</td><td><button class="klein gevaar" onclick="afwezigheidVerwijderen(\'' + esc(r.id) + '\')">Verwijderen</button></td></tr>').join('')
+      || '<tr><td colspan="5" class="meta">Nog niets ingevuld.</td></tr>';
+  }
+  async function afwezigheidToevoegen(){
+    wis();
+    const van = document.getElementById('afVan').value, tot = document.getElementById('afTot').value;
+    if(!van || !tot){ fout('Vul een begindatum en einddatum in.'); return; }
+    if(tot < van){ fout('De einddatum ligt voor de begindatum.'); return; }
+    const { error } = await supabaseClient.from('delta_p_afwezigheid').insert({
+      organisatie_id: ik.organisatie_id, profiel_id: document.getElementById('afPersoon').value,
+      soort: document.getElementById('afSoort').value, van, tot, ingevuld_door: ik.id });
+    if(error){ fout('Opslaan mislukt: ' + error.message); return; }
+    ok('Afwezigheid opgeslagen.');
+    await laadAfwezigheid();
+  }
+  async function afwezigheidVerwijderen(id){
+    if(!confirm('Deze afwezigheid verwijderen?')) return;
+    wis();
+    const { error } = await supabaseClient.from('delta_p_afwezigheid').delete().eq('id', id);
+    if(error) fout(error.message); else ok('Verwijderd.');
+    await laadAfwezigheid();
+  }
+
+  supabaseClient.auth.getSession().then(({ data:{ session } }) => {
+    if(session) initApp(); else { verberg('laden'); toon('login-scherm'); }
+  });
+</script>
+</body>
+</html>

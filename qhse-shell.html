@@ -267,6 +267,7 @@
     { naam:'Stoffen', naam_en:'Substances', pagina:'qhse-stoffen.html', icon:'stoffen', moduleKey:'stoffen' },
     { naam:'Keuringen', naam_en:'Inspections', pagina:'qhse-keuringen.html', icon:'keuringen', moduleKey:'keuringen' },
     { naam:'Logboeken', naam_en:'Logbooks', pagina:'qhse-logboeken.html', icon:'logboeken', moduleKey:'logboeken' },
+    { naam:'Delta P', naam_en:'Delta P', pagina:'qhse-delta-p-leiding.html', icon:'deltap', deltaP:'leiding' },
   ];
   const MODULES_BACKEND = [
     { naam:'Compliance', naam_en:'Compliance', pagina:'qhse-beheer-compliance.html', icon:'compliance', rollen:['admin','kam'] },
@@ -291,6 +292,7 @@
   let huidigeTaal = 'nl';
   let uitgeschakeldeModules = [];
   let deltaPActief = false;
+  let ikLeidinggevende = false;
   const deltaPZichtbaar = m => !m.deltaP || deltaPActief;
 
   const VERTALINGEN = {
@@ -337,6 +339,7 @@
   }
 
   function isModuleZichtbaar(m){
+    if(m.deltaP === 'leiding') return deltaPActief && ikLeidinggevende;
     return !m.moduleKey || !uitgeschakeldeModules.includes(m.moduleKey);
   }
 
@@ -454,7 +457,7 @@
     const { data: { user } } = await supabaseClient.auth.getUser();
     if(!user) return;
     const { data: profiel, error } = await supabaseClient
-      .from('profielen').select('id, voornaam, achternaam, rol, organisatie_id, in_dienst, moet_wachtwoord_wijzigen, wachtwoord_laatst_gewijzigd').eq('id', user.id).single();
+      .from('profielen').select('id, voornaam, achternaam, rol, organisatie_id, is_leidinggevende, in_dienst, moet_wachtwoord_wijzigen, wachtwoord_laatst_gewijzigd').eq('id', user.id).single();
     if(error){ alert('Kon profiel niet laden: ' + error.message); return; }
 
     if(profiel.in_dienst === false){
@@ -470,6 +473,7 @@
     }
     huidigProfielId = profiel.id;
     huidigProfielRol = profiel.rol;
+    ikLeidinggevende = !!profiel.is_leidinggevende;
 
     const { data: org } = await supabaseClient.from('organisaties').select('taal, naam, app_naam, logo_pad, uitgeschakelde_modules, delta_p_actief, accentkleur, actief, wachtwoord_interval_maanden').eq('id', profiel.organisatie_id).single();
 
