@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" href="favicon.png">
-<title>Delta P — QHSE</title>
+<title>Project Delta P — QHSE</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -76,18 +76,18 @@
   </div>
 </div>
 
-<div id="geen-toegang" class="wrap verborgen"><div class="card" id="geenToegangTekst">Dit scherm is alleen voor QHSE, HR en admin.<div style="margin-top:12px"><button onclick="uitloggen()">Uitloggen en met een ander account inloggen</button></div></div></div>
+<div id="geen-toegang" class="wrap verborgen"><div class="card" id="geenToegangTekst">Dit scherm is alleen voor QHSE, HR en admin.<div style="margin-top:12px"><button class="btn-uitloggen-lokaal" onclick="uitloggen()">Uitloggen en met een ander account inloggen</button></div></div></div>
 
 <div id="app-scherm" class="wrap verborgen">
   <div class="topbar">
     <div>
-      <div class="eyebrow">Delta P</div>
+      <div class="eyebrow">Project Delta P</div>
       <h1>Beheer en overzicht</h1>
       <div class="whoami" id="wieBenIk"></div>
     </div>
-    <button onclick="uitloggen()">Uitloggen</button>
+    <button class="btn-uitloggen-lokaal" onclick="uitloggen()">Uitloggen</button>
   </div>
-  <div class="fout verborgen" id="deltaPUit">Delta P staat niet aan in jouw organisatie. De beheerder kan dat zetten bij Instellingen → Delta P.</div>
+  <div class="fout verborgen" id="deltaPUit">Project Delta P staat niet aan in jouw organisatie. De beheerder kan dat zetten bij Instellingen → Project Delta P.</div>
   <div class="tabs" id="tabs"></div>
   <div class="fout verborgen" id="algFout"></div>
   <div class="melding verborgen" id="algOk"></div>
@@ -190,6 +190,12 @@
   const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
   let supabaseClient = null;
   try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  // Binnen de schil geopend? Dan verzorgt de schil het uitloggen zelf.
+  if(window.self !== window.top){
+    const verbergUitlog = () => document.querySelectorAll('.btn-uitloggen-lokaal').forEach(b => b.style.display = 'none');
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verbergUitlog); else verbergUitlog();
+  }
 
   const MEETPUNTEN = [
     { key:'wpi.stand',          naam:'WPI: aantal t.o.v. jaardoel',  std:1.0 },

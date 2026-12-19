@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" href="favicon.png">
-<title>Delta P — Organigram</title>
+<title>Project Delta P — Organigram</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -62,17 +62,17 @@
 
 <div id="geen-toegang" class="wrap verborgen">
   <div class="card"><span id="geenToegangTekst"></span>
-    <div style="margin-top:12px"><button onclick="uitloggen()">Uitloggen en met een ander account inloggen</button></div></div>
+    <div style="margin-top:12px"><button class="btn-uitloggen-lokaal" onclick="uitloggen()">Uitloggen en met een ander account inloggen</button></div></div>
 </div>
 
 <div id="app-scherm" class="wrap verborgen">
   <div class="topbar">
     <div>
-      <div class="eyebrow">Delta P</div>
+      <div class="eyebrow">Project Delta P</div>
       <h1>Organigram</h1>
       <div class="whoami" id="wieBenIk"></div>
     </div>
-    <button onclick="uitloggen()">Uitloggen</button>
+    <button class="btn-uitloggen-lokaal" onclick="uitloggen()">Uitloggen</button>
   </div>
   <div class="card">
     <div class="meta" id="uitleg"></div>
@@ -102,6 +102,12 @@
   let supabaseClient = null;
   try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
 
+  // Binnen de schil geopend? Dan verzorgt de schil het uitloggen zelf.
+  if(window.self !== window.top){
+    const verbergUitlog = () => document.querySelectorAll('.btn-uitloggen-lokaal').forEach(b => b.style.display = 'none');
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verbergUitlog); else verbergUitlog();
+  }
+
   const KLEUR = { zwart:'#1c1d1b', rood:'#c0392b', oranje:'#e07b1a', geel:'#e8c21a', groen:'#1c9468', blauw:'#2a6fdb' };
   const KLEUR_NL = { zwart:'geen gegevens', rood:'rood', oranje:'oranje', geel:'geel', groen:'groen', blauw:'blauw' };
   let ik = null, isBeheer = false, isPlatform = false;
@@ -130,7 +136,7 @@
     verberg('laden'); verberg('login-scherm');
     if(!profiel){ geenToegang('Profiel niet gevonden.'); return; }
     const { data: org } = await supabaseClient.from('organisaties').select('delta_p_actief').eq('id', profiel.organisatie_id).single();
-    if(!org || !org.delta_p_actief){ geenToegang('Delta P staat niet aan in jouw organisatie.'); return; }
+    if(!org || !org.delta_p_actief){ geenToegang('Project Delta P staat niet aan in jouw organisatie.'); return; }
     isBeheer = ['admin','kam'].includes(profiel.rol);
     if(!isBeheer && !profiel.is_leidinggevende){ geenToegang('Het organigram is voor leidinggevenden, QHSE en admin.'); return; }
     ik = profiel;
