@@ -151,6 +151,15 @@
     <div id="moduleVinkjes"></div>
   </div>
 
+  <div class="eyebrow">Delta P</div>
+  <div class="card">
+    <div class="meta" style="margin-bottom:10px">Delta P is een coachingsinstrument dat met kleuren laat zien waar in de organisatie aandacht of ondersteuning nuttig is. Het is nadrukkelijk geen beoordelingsinstrument. Standaard staat het uit. Het meet gedrag in de organisatie en valt daarmee mogelijk onder het instemmingsrecht van de ondernemingsraad: overleg dat vóórdat je het aanzet.</div>
+    <label style="display:flex; align-items:center; gap:8px">
+      <input type="checkbox" id="deltaPActief" style="width:auto" onchange="opslaanDeltaP()"> Delta P gebruiken in onze organisatie
+    </label>
+    <div class="fout verborgen" id="deltaPFout" style="margin-top:12px"></div>
+  </div>
+
   <div class="eyebrow">Voertaal</div>
   <div class="card">
     <div class="meta" style="margin-bottom:10px">Bepaalt de taal van het systeem voor iedereen binnen jouw organisatie. Wat mensen zelf invullen (meldingen, documenten) verandert hierdoor niet — alleen de knoppen, labels en teksten van de app zelf.</div>
@@ -317,6 +326,7 @@
     document.getElementById('qrLogoMelden').checked = org.qr_logo_melden;
     document.getElementById('qrLogoKeuring').checked = org.qr_logo_keuring;
     renderModuleVinkjes(org.uitgeschakelde_modules || []);
+    document.getElementById('deltaPActief').checked = !!org.delta_p_actief;
     document.getElementById('wachtwoordInterval').value = org.wachtwoord_interval_maanden || '';
     document.getElementById('taalNl').classList.toggle('actief', (org.taal || 'nl') === 'nl');
     document.getElementById('taalEn').classList.toggle('actief', org.taal === 'en');
@@ -436,6 +446,21 @@
     const { error } = await supabaseClient.from('organisaties').update({ uitgeschakelde_modules }).eq('id', huidigeOrganisatie.id);
     if(error){ alert('Opslaan mislukt: ' + error.message); return; }
     huidigeOrganisatie.uitgeschakelde_modules = uitgeschakelde_modules;
+  }
+
+  async function opslaanDeltaP(){
+    const vinkje = document.getElementById('deltaPActief');
+    const foutEl = document.getElementById('deltaPFout');
+    foutEl.classList.add('verborgen');
+    const delta_p_actief = vinkje.checked;
+    const { error } = await supabaseClient.from('organisaties').update({ delta_p_actief }).eq('id', huidigeOrganisatie.id);
+    if(error){
+      vinkje.checked = !delta_p_actief; // terugzetten: opslaan is niet gelukt
+      foutEl.textContent = 'Opslaan mislukt: ' + error.message;
+      foutEl.classList.remove('verborgen');
+      return;
+    }
+    huidigeOrganisatie.delta_p_actief = delta_p_actief;
   }
 
   async function opslaanWachtwoordInterval(){
