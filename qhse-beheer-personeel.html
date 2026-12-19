@@ -216,9 +216,16 @@
     if(error) return '<div class="fout">Kon profiel niet laden: ' + error.message + '</div>';
 
     const { data: vestigingenLijst } = await supabaseClient.from('vestigingen').select('id, naam').order('naam');
-    if(p.leidinggevende_id){
-      const { data: leiding } = await supabaseClient.from('profielen').select('voornaam, achternaam').eq('id', p.leidinggevende_id).maybeSingle();
-      p.leidinggevende = leiding;
+    // Keuzelijst met alleen leidinggevenden (schakelaar "Is leidinggevende" staat aan). Wie leidinggevende wordt,
+    // krijgt eerst die schakelaar en verschijnt daarna in deze lijst.
+    const { data: leidersLijst } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam, functie').eq('is_leidinggevende', true).eq('in_dienst', true)
+      .neq('id', actiefProfielId).order('achternaam');
+    const leiderOpties = (leidersLijst || []).slice();
+    if(p.leidinggevende_id && !leiderOpties.some(l => l.id === p.leidinggevende_id)){
+      // Huidige leidinggevende is intussen geen leidinggevende meer of niet meer in dienst: toon hem toch, zodat er niets stil verandert.
+      const { data: oud } = await supabaseClient.from('profielen').select('id, voornaam, achternaam, functie').eq('id', p.leidinggevende_id).maybeSingle();
+      if(oud) leiderOpties.unshift({ ...oud, let_op: true });
     }
 
     const { data: aanwijzingen } = await supabaseClient
@@ -259,10 +266,11 @@
           <input type="checkbox" id="bewIsLeidinggevende" style="width:auto" ${p.is_leidinggevende?'checked':''}> Is leidinggevende
         </label>
         <label>Leidinggevende van deze persoon</label>
-        <input type="text" id="bewLeidinggevendeZoek" placeholder="Typ een naam om te zoeken…" value="${p.leidinggevende ? p.leidinggevende.voornaam + ' ' + p.leidinggevende.achternaam : ''}" oninput="zoekLeidinggevende(this.value)" autocomplete="off">
-        <input type="hidden" id="bewLeidinggevendeId" value="${p.leidinggevende_id || ''}">
-        <div id="leidinggevendeResultaten" style="position:relative;"></div>
-        ${p.leidinggevende_id ? `<button class="ghost" style="margin-top:6px" onclick="document.getElementById('bewLeidinggevendeZoek').value=''; document.getElementById('bewLeidinggevendeId').value='';">Koppeling verwijderen</button>` : ''}
+        <select id="bewLeidinggevendeId">
+          <option value="">— geen leidinggevende —</option>
+          ${leiderOpties.map(l => `<option value="${l.id}" ${p.leidinggevende_id===l.id?'selected':''}>${l.achternaam}, ${l.voornaam}${l.functie ? ' · ' + l.functie : ''}${l.let_op ? ' (is geen leidinggevende meer)' : ''}</option>`).join('')}
+        </select>
+        <div class="meta" style="margin-top:4px">Hier staan alleen leidinggevenden. Zet bij een persoon eerst de schakelaar "Is leidinggevende" aan (en sla op), dan verschijnt hij in deze lijst.</div>
         <label>Rol</label>
         <select id="bewRol">
           ${ROLLEN.map(r => `<option value="${r}" ${p.rol===r?'selected':''}>${r}</option>`).join('')}
@@ -309,34 +317,6 @@
     await render();
   }
 
-  let leidinggevendeZoekTimer = null;
-  function zoekLeidinggevende(tekst){
-    clearTimeout(leidinggevendeZoekTimer);
-    const resultatenEl = document.getElementById('leidinggevendeResultaten');
-    if(!tekst || tekst.trim().length < 2){ resultatenEl.innerHTML = ''; return; }
-    leidinggevendeZoekTimer = setTimeout(async () => {
-      const { data: gevonden } = await supabaseClient
-        .from('profielen').select('id, voornaam, achternaam, functie')
-        .neq('id', actiefProfielId)
-        .or(`voornaam.ilike.%${tekst}%,achternaam.ilike.%${tekst}%`)
-        .order('achternaam').limit(8);
-      resultatenEl.innerHTML = `
-        <div style="position:absolute; top:2px; left:0; right:0; background:#fff; border:1px solid var(--border); border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.08); z-index:10; max-height:220px; overflow-y:auto;">
-          ${(gevonden||[]).map(g => `
-            <div class="klikbaar" style="padding:9px 12px; font-size:13px;" onclick="kiesLeidinggevende('${g.id}', '${(g.voornaam+' '+g.achternaam).replace(/'/g,"\\'")}')">
-              <b>${g.voornaam} ${g.achternaam}</b>${g.functie ? ` <span class="meta">· ${g.functie}</span>` : ''}
-            </div>
-          `).join('') || '<div class="meta" style="padding:9px 12px;">Niemand gevonden.</div>'}
-        </div>
-      `;
-    }, 250);
-  }
-  function kiesLeidinggevende(id, naam){
-    document.getElementById('bewLeidinggevendeId').value = id;
-    document.getElementById('bewLeidinggevendeZoek').value = naam;
-    document.getElementById('leidinggevendeResultaten').innerHTML = '';
-  }
-
   async function opslaan(id){
     const voornaam = document.getElementById('bewVoornaam').value.trim();
     const achternaam = document.getElementById('bewAchternaam').value.trim();
@@ -366,6 +346,15 @@
       foutEl.textContent = 'Iemand kan niet zijn eigen leidinggevende zijn.';
       foutEl.classList.remove('verborgen');
       return;
+    }
+    if(!is_leidinggevende){
+      const { count: onderMij } = await supabaseClient.from('profielen')
+        .select('id', { count:'exact', head:true }).eq('leidinggevende_id', id).eq('in_dienst', true);
+      if(onderMij > 0){
+        foutEl.textContent = 'Deze persoon heeft nog ' + onderMij + ' medewerker(s) onder zich. Koppel die eerst aan een andere leidinggevende, en zet daarna pas "Is leidinggevende" uit.';
+        foutEl.classList.remove('verborgen');
+        return;
+      }
     }
 
     const { error } = await supabaseClient.from('profielen')
