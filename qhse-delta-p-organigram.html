@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>Delta P — Organigram</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
+    --accent:#2f6f5e; --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468;
+    --k-zwart:#1c1d1b; --k-rood:#c0392b; --k-oranje:#e07b1a; --k-geel:#e8c21a; --k-groen:#1c9468; --k-blauw:#2a6fdb;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
+  .wrap{ max-width:1200px; margin:0 auto; padding:22px 20px 60px; }
+  .eyebrow{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); margin-bottom:4px; }
+  h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
+  h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:18px; margin:0 0 6px; }
+  .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; gap:12px; }
+  .whoami{ font-size:12.5px; color:var(--text-soft); }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:7px 12px; font-size:13px; font-weight:500; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  input, select{ font-family:'Inter',sans-serif; font-size:13.5px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:#fafaf9; }
+  label{ display:block; font-size:12.5px; font-weight:600; margin:10px 0 4px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:9px 12px; border-radius:8px; margin-top:10px; }
+  .meta{ font-size:12px; color:var(--text-soft); }
+  .verborgen{ display:none; }
+  #login-scherm{ max-width:400px; margin:80px auto; }
+  .balk{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  .banner{ position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:12px; background:#1c1d1b; color:#fff; padding:9px 16px; font-size:13px; }
+  .banner .strip{ display:flex; flex-shrink:0; border-radius:4px; overflow:hidden; }
+  .banner .strip i{ display:block; width:14px; height:14px; }
+  .boomvak{ overflow:auto; background:#fafaf9; border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .legenda{ display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--text-soft); margin-top:12px; }
+  .legenda i{ display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  svg text{ font-family:'Inter',sans-serif; }
+</style>
+</head>
+<body>
+
+<div class="banner">
+  <span class="strip"><i style="background:#1c1d1b;border:1px solid #555"></i><i style="background:#c0392b"></i><i style="background:#e07b1a"></i><i style="background:#e8c21a"></i><i style="background:#1c9468"></i><i style="background:#2a6fdb"></i></span>
+  <span><b>Dit is een coachingsinstrument, geen beoordelingsinstrument.</b> Het is een indicatie, gebaseerd op meerdere variabelen.</span>
+</div>
+
+<div id="laden" class="wrap"><div class="meta">Laden…</div></div>
+
+<div id="login-scherm" class="wrap verborgen">
+  <div class="eyebrow">QHSE-systeem</div>
+  <h1 style="margin-bottom:18px">Inloggen</h1>
+  <div class="card">
+    <label>E-mailadres</label><input type="email" id="loginEmail" style="width:100%">
+    <label>Wachtwoord</label><input type="password" id="loginWachtwoord" style="width:100%">
+    <button class="primary" style="width:100%; margin-top:16px" onclick="login()">Inloggen</button>
+    <div class="fout verborgen" id="loginFout"></div>
+  </div>
+</div>
+
+<div id="geen-toegang" class="wrap verborgen">
+  <div class="card"><span id="geenToegangTekst"></span>
+    <div style="margin-top:12px"><button onclick="uitloggen()">Uitloggen en met een ander account inloggen</button></div></div>
+</div>
+
+<div id="app-scherm" class="wrap verborgen">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">Delta P</div>
+      <h1>Organigram</h1>
+      <div class="whoami" id="wieBenIk"></div>
+    </div>
+    <button onclick="uitloggen()">Uitloggen</button>
+  </div>
+  <div class="card">
+    <div class="meta" id="uitleg"></div>
+    <div class="balk">
+      <select id="ovCat" onchange="laad()">
+        <option value="totaal">Totaal</option><option value="wpi">WPI</option><option value="toolbox">Toolboxen</option><option value="actie">Acties</option>
+      </select>
+      <select id="ovVar" onchange="laad()">
+        <option value="">Alle onderwerpen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Aantal t.o.v. doel</option>
+      </select>
+      <span id="alsBlok" class="verborgen"><select id="alsPersoon" onchange="laad()"></select></span>
+    </div>
+    <div class="fout verborgen" id="algFout"></div>
+    <div class="boomvak"><div id="boom"></div></div>
+    <div class="legenda">
+      <span><i style="background:#1c1d1b"></i>Geen gegevens of te weinig personen</span>
+      <span><i style="background:#c0392b"></i>Rood</span><span><i style="background:#e07b1a"></i>Oranje</span>
+      <span><i style="background:#e8c21a"></i>Geel</span><span><i style="background:#1c9468"></i>Groen</span><span><i style="background:#2a6fdb"></i>Blauw: alles gehaald</span>
+      <span>▭ Doorgetrokken kader: leidinggevende met zijn onderdeel &nbsp; ┅ Gestippeld kader: tak</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ijxyikkwufmmvpfksarx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
+  let supabaseClient = null;
+  try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  const KLEUR = { zwart:'#1c1d1b', rood:'#c0392b', oranje:'#e07b1a', geel:'#e8c21a', groen:'#1c9468', blauw:'#2a6fdb' };
+  const KLEUR_NL = { zwart:'geen gegevens', rood:'rood', oranje:'oranje', geel:'geel', groen:'groen', blauw:'blauw' };
+  let ik = null, isBeheer = false, isPlatform = false;
+
+  const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+  const toon = id => document.getElementById(id).classList.remove('verborgen');
+  const verberg = id => document.getElementById(id).classList.add('verborgen');
+  const naamVan = p => p ? p.voornaam + ' ' + p.achternaam : '—';
+  function geenToegang(t){ document.getElementById('geenToegangTekst').textContent = t; toon('geen-toegang'); }
+  function fout(t){ const e = document.getElementById('algFout'); e.textContent = t; e.classList.remove('verborgen'); }
+
+  async function login(){
+    verberg('loginFout');
+    const { error } = await supabaseClient.auth.signInWithPassword({
+      email: document.getElementById('loginEmail').value.trim(), password: document.getElementById('loginWachtwoord').value });
+    if(error){ const e = document.getElementById('loginFout'); e.textContent = 'Inloggen mislukt: ' + error.message; toon('loginFout'); return; }
+    await initApp();
+  }
+  async function uitloggen(){ await supabaseClient.auth.signOut(); verberg('app-scherm'); verberg('geen-toegang'); toon('login-scherm'); }
+
+  async function initApp(){
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if(!user){ verberg('laden'); toon('login-scherm'); return; }
+    const { data: profiel } = await supabaseClient.from('profielen')
+      .select('id, voornaam, achternaam, rol, organisatie_id, is_leidinggevende').eq('id', user.id).single();
+    verberg('laden'); verberg('login-scherm');
+    if(!profiel){ geenToegang('Profiel niet gevonden.'); return; }
+    const { data: org } = await supabaseClient.from('organisaties').select('delta_p_actief').eq('id', profiel.organisatie_id).single();
+    if(!org || !org.delta_p_actief){ geenToegang('Delta P staat niet aan in jouw organisatie.'); return; }
+    isBeheer = ['admin','kam'].includes(profiel.rol);
+    if(!isBeheer && !profiel.is_leidinggevende){ geenToegang('Het organigram is voor leidinggevenden, QHSE en admin.'); return; }
+    ik = profiel;
+    document.getElementById('wieBenIk').textContent = naamVan(profiel);
+    document.getElementById('uitleg').textContent = isBeheer
+      ? 'Jij ziet de hele organisatie met cijfers, omdat QHSE het vangnet is. Leidinggevenden zien alleen kleuren van hun eigen onderdeel.'
+      : 'Je ziet de kleuren van jouw onderdeel. Een kleur verschijnt pas vanaf 3 personen met gegevens, filteren kan vanaf 5. Er staan geen cijfers of personen in.';
+    const { data: pb } = await supabaseClient.from('platform_beheerders').select('id').eq('profiel_id', user.id).maybeSingle();
+    if(pb){
+      isPlatform = true;
+      const { data: leiders } = await supabaseClient.from('profielen').select('id, voornaam, achternaam')
+        .eq('organisatie_id', profiel.organisatie_id).eq('is_leidinggevende', true).eq('in_dienst', true).order('achternaam');
+      document.getElementById('alsPersoon').innerHTML = '<option value="">Mijzelf</option>' +
+        (leiders || []).map(l => '<option value="' + esc(l.id) + '">Bekijk als ' + esc(naamVan(l)) + '</option>').join('');
+      toon('alsBlok');
+    }
+    toon('app-scherm');
+    await laad();
+  }
+
+  async function laad(){
+    verberg('algFout');
+    const params = { p_categorie: document.getElementById('ovCat').value, p_variabele: document.getElementById('ovVar').value || null };
+    const als = isPlatform ? document.getElementById('alsPersoon').value : '';
+    if(als) params.p_als = als;
+    const { data, error } = await supabaseClient.rpc('delta_p_organigram', params);
+    if(error){ fout(error.message); document.getElementById('boom').innerHTML = ''; return; }
+    const rijen = data || [];
+    const kanFilteren = isBeheer && !als ? true : rijen.some(r => r.filters_beschikbaar);
+    document.getElementById('ovCat').disabled = !kanFilteren && params.p_categorie === 'totaal';
+    document.getElementById('ovVar').disabled = !kanFilteren && !params.p_variabele;
+    teken(rijen, isBeheer && !als);
+  }
+
+  // ---- tekenen: nette boom met gekleurde lijnen ----
+  function teken(rijen, metCijfers){
+    const BW = 176, BH = 62, GX = 22, GY = 62;
+    const kinderen = {}, byId = {};
+    rijen.forEach(r => { byId[r.node_id] = r; });
+    rijen.forEach(r => { if(r.ouder_id && byId[r.ouder_id]){ (kinderen[r.ouder_id] = kinderen[r.ouder_id] || []).push(r); } });
+    const wortels = rijen.filter(r => !r.ouder_id || !byId[r.ouder_id]);
+    if(!rijen.length){ document.getElementById('boom').innerHTML = '<div class="meta">Niets om te tonen.</div>'; return; }
+    let slot = 0, maxNiv = 0;
+    const pos = {};
+    function plaats(n, niv){
+      maxNiv = Math.max(maxNiv, niv);
+      const kids = kinderen[n.node_id] || [];
+      if(!kids.length){ pos[n.node_id] = { x: slot * (BW + GX) + BW / 2, y: niv * (BH + GY) + BH / 2 }; slot++; return; }
+      kids.forEach(k => plaats(k, niv + 1));
+      const xs = kids.map(k => pos[k.node_id].x);
+      pos[n.node_id] = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: niv * (BH + GY) + BH / 2 };
+    }
+    wortels.forEach(w => plaats(w, 0));
+    const breedte = Math.max(slot, 1) * (BW + GX), hoogte = (maxNiv + 1) * (BH + GY);
+    let lijnen = '', kaders = '';
+    rijen.forEach(r => {
+      const kids = kinderen[r.node_id] || [];
+      const p = pos[r.node_id];
+      kids.forEach(k => {
+        const c = pos[k.node_id], kl = KLEUR[k.kleur] || '#999', my = p.y + BH / 2 + GY / 2;
+        lijnen += '<path d="M' + p.x + ' ' + (p.y + BH / 2) + ' V' + my + ' H' + c.x + ' V' + (c.y - BH / 2) + '" fill="none" stroke="' + kl + '" stroke-width="3.5" stroke-linejoin="round"/>';
+      });
+    });
+    rijen.forEach(r => {
+      const p = pos[r.node_id], kl = KLEUR[r.kleur] || '#999', licht = r.kleur === 'geel';
+      const tekst = licht ? '#2a2300' : '#fff';
+      const sub = (metCijfers && r.score != null)
+        ? r.score.toString().replace('.', ',') + ' · ' + r.aantal + ' pers.'
+        : (KLEUR_NL[r.kleur] || r.kleur);
+      const naam = r.naam.length > 22 ? r.naam.slice(0, 21) + '…' : r.naam;
+      kaders += '<g><title>' + esc(r.naam) + '</title><rect x="' + (p.x - BW / 2) + '" y="' + (p.y - BH / 2) + '" width="' + BW + '" height="' + BH + '" rx="10" fill="' + kl + '"' +
+        (r.soort === 'tak' ? ' stroke="#fff" stroke-width="2" stroke-dasharray="5 4"' : '') + '/>' +
+        (r.soort === 'tak' ? '<rect x="' + (p.x - BW / 2 + 4) + '" y="' + (p.y - BH / 2 + 4) + '" width="' + (BW - 8) + '" height="' + (BH - 8) + '" rx="7" fill="none" stroke="' + tekst + '" stroke-opacity=".7" stroke-dasharray="4 4"/>' : '') +
+        '<text x="' + p.x + '" y="' + (p.y - 4) + '" text-anchor="middle" font-size="13" font-weight="600" fill="' + tekst + '">' + esc(naam) + '</text>' +
+        '<text x="' + p.x + '" y="' + (p.y + 15) + '" text-anchor="middle" font-size="11.5" fill="' + tekst + '" fill-opacity=".9">' + esc((r.soort === 'tak' ? 'Tak · ' : '') + sub) + '</text></g>';
+    });
+    document.getElementById('boom').innerHTML =
+      '<svg width="' + breedte + '" height="' + hoogte + '" viewBox="0 0 ' + breedte + ' ' + hoogte + '" role="img" aria-label="Organigram met kleuren">' + lijnen + kaders + '</svg>';
+  }
+
+  supabaseClient.auth.getSession().then(({ data:{ session } }) => {
+    if(session) initApp(); else { verberg('laden'); toon('login-scherm'); }
+  });
+</script>
+</body>
+</html>
