@@ -99,10 +99,10 @@
       <div class="meta">Alleen QHSE en admin zien cijfers per persoon. Leidinggevenden zien alleen kleuren van hun geheel. Gebruik dit om te coachen, niet om te beoordelen.</div>
       <div class="balk">
         <select id="ovCat" onchange="laadOverzicht()">
-          <option value="totaal">Totaal</option><option value="wpi">WPI</option><option value="toolbox">Toolboxen</option><option value="actie">Acties</option>
+          <option value="totaal">Totaal</option><option value="wpi">WPI</option><option value="toolbox">Toolboxen</option><option value="actie">Acties</option><option value="melding">Meldingen</option><option value="incident">Incidenten</option>
         </select>
         <select id="ovVar" onchange="laadOverzicht()">
-          <option value="">Alle variabelen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Stand t.o.v. quotum</option>
+          <option value="">Alle variabelen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Stand t.o.v. quotum</option><option value="ernst">Zwaarte (incidenten)</option>
         </select>
         <button onclick="historieNu()">Scores nu vastleggen voor trends</button>
       </div>
@@ -174,8 +174,10 @@
           <label>WPI minimaal per maand</label><input type="number" min="0" id="inst_wpi_min_per_maand">
         </div>
         <div>
-          <label>Acties: dagen vooruit tot maximale score</label><input type="number" min="1" id="inst_actie_marge_plafond_dagen">
-          <label>Acties: dagen te laat tot score 0</label><input type="number" min="1" id="inst_actie_te_laat_nul_dagen">
+          <label>Meldingen per persoon per jaar (doel)</label><input type="number" min="0" id="inst_meldingen_per_jaar">
+          <label>Acties: dagen eerder klaar voor de maximale score</label><input type="number" min="1" id="inst_actie_marge_plafond_dagen">
+          <label>Acties: score als je precies op de deadline klaar bent (0 t/m 10)</label><input type="number" min="0" max="10" step="0.5" id="inst_actie_op_deadline_score">
+          <label>Incidenten: aantal punten waarbij de score op 5 uitkomt</label><input type="number" min="0.5" step="0.5" id="inst_incident_halve_punten">
         </div>
       </div>
       <button class="primary" style="margin-top:14px" onclick="slaInstellingenOp()">Opslaan</button>
@@ -196,6 +198,8 @@
     { key:'wpi.kwaliteit_auto', naam:'WPI: kwaliteit (automatisch)',  std:0.5 },
     { key:'toolbox.stand',      naam:'Toolboxen',                    std:1.0 },
     { key:'actie.marge',        naam:'Acties: doorlooptijd',         std:1.0 },
+    { key:'melding.aantal',     naam:'Meldingen: aantal eigen meldingen', std:0.5 },
+    { key:'incident.project',   naam:'Incidenten op eigen project(en)', std:1.0 },
     { key:'niveau.hoofdlijn',   naam:'Weging van de hoofdlijn t.o.v. takken', std:1.0 },
   ];
   const NAAM_MP = Object.fromEntries(MEETPUNTEN.map(m => [m.key, m.naam]));
@@ -452,8 +456,8 @@
   }
 
   // ---------- Instellingen ----------
-  const INST = ['toolbox_geven_per_jaar','toolbox_ontvangen_per_jaar','wpi_min_per_maand','actie_marge_plafond_dagen','actie_te_laat_nul_dagen'];
-  const INST_STD = { toolbox_geven_per_jaar:12, toolbox_ontvangen_per_jaar:10, wpi_min_per_maand:1, actie_marge_plafond_dagen:14, actie_te_laat_nul_dagen:14 };
+  const INST = ['toolbox_geven_per_jaar','toolbox_ontvangen_per_jaar','wpi_min_per_maand','actie_marge_plafond_dagen','meldingen_per_jaar','actie_op_deadline_score','incident_halve_punten'];
+  const INST_STD = { toolbox_geven_per_jaar:12, toolbox_ontvangen_per_jaar:10, wpi_min_per_maand:1, actie_marge_plafond_dagen:14, meldingen_per_jaar:4, actie_op_deadline_score:3, incident_halve_punten:3 };
   async function laadInstellingen(){
     wis();
     const { data, error } = await supabaseClient.from('delta_p_instellingen').select('*').eq('organisatie_id', ik.organisatie_id).maybeSingle();
@@ -465,7 +469,8 @@
     const rij = { organisatie_id: ik.organisatie_id };
     for(const k of INST){
       const v = Number(document.getElementById('inst_' + k).value);
-      if(!Number.isInteger(v) || v < 0 || (k.startsWith('actie') && v < 1)){ fout('Controleer de waarden: hele getallen, dagen minimaal 1.'); return; }
+      const decimaal = ['actie_op_deadline_score','incident_halve_punten'].includes(k);
+      if(!Number.isFinite(v) || v < 0 || (!decimaal && !Number.isInteger(v)) || (k === 'actie_marge_plafond_dagen' && v < 1) || (k === 'actie_op_deadline_score' && v > 10) || (k === 'incident_halve_punten' && v <= 0)){ fout('Controleer de waarden.'); return; }
       rij[k] = v;
     }
     const { error } = await supabaseClient.from('delta_p_instellingen').upsert(rij, { onConflict: 'organisatie_id' });

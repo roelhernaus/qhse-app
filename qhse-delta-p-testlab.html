@@ -110,13 +110,13 @@
         <option value="totaal">Totaal</option>
         <option value="wpi">WPI</option>
         <option value="toolbox">Toolboxen</option>
-        <option value="actie">Acties</option>
+        <option value="actie">Acties</option><option value="melding">Meldingen</option><option value="incident">Incidenten</option>
       </select>
       <select id="alsVariabele" onchange="toonAls()">
         <option value="">Alle variabelen</option>
         <option value="kwaliteit">Kwaliteit</option>
         <option value="doorlooptijd">Doorlooptijd</option>
-        <option value="stand">Stand t.o.v. quotum</option>
+        <option value="stand">Stand t.o.v. quotum</option><option value="ernst">Zwaarte (incidenten)</option>
       </select>
     </div>
     <div class="fout verborgen" id="alsFout"></div>
@@ -142,6 +142,8 @@
     { key:'wpi.kwaliteit_auto', kort:'WPI kwaliteit (auto)' },
     { key:'toolbox.stand',      kort:'Toolboxen' },
     { key:'actie.marge',        kort:'Acties doorlooptijd' },
+    { key:'melding.aantal',     kort:'Meldingen' },
+    { key:'incident.project',   kort:'Incidenten project' },
   ];
 
   let huidigProfiel = null;
