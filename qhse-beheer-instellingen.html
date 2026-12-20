@@ -151,8 +151,8 @@
     <div id="moduleVinkjes"></div>
   </div>
 
-  <div class="eyebrow">Project Delta P</div>
-  <div class="card">
+  <div class="eyebrow" id="deltaPKop" style="display:none">Project Delta P</div>
+  <div class="card" id="deltaPKaart" style="display:none">
     <div class="meta" style="margin-bottom:10px">Project Delta P is een coachingsinstrument dat met kleuren laat zien waar in de organisatie aandacht of ondersteuning nuttig is. Het is nadrukkelijk geen beoordelingsinstrument. Standaard staat het uit. Het meet gedrag in de organisatie en valt daarmee mogelijk onder het instemmingsrecht van de ondernemingsraad: overleg dat vóórdat je het aanzet.</div>
     <label style="display:flex; align-items:center; gap:8px">
       <input type="checkbox" id="deltaPActief" style="width:auto" onchange="opslaanDeltaP()"> Project Delta P gebruiken in onze organisatie
@@ -323,8 +323,12 @@
     document.getElementById('qrLogoCheckin').checked = org.qr_logo_checkin;
     document.getElementById('qrLogoMelden').checked = org.qr_logo_melden;
     document.getElementById('qrLogoKeuring').checked = org.qr_logo_keuring;
+    huidigeOrganisatie = huidigeOrganisatie || org;
     renderModuleVinkjes(org.uitgeschakelde_modules || []);
     document.getElementById('deltaPActief').checked = !!org.delta_p_actief;
+    const deltaPBeschikbaar = !!org.delta_p_beschikbaar;
+    document.getElementById('deltaPKop').style.display = deltaPBeschikbaar ? '' : 'none';
+    document.getElementById('deltaPKaart').style.display = deltaPBeschikbaar ? '' : 'none';
     document.getElementById('wachtwoordInterval').value = org.wachtwoord_interval_maanden || '';
     document.getElementById('taalNl').classList.toggle('actief', (org.taal || 'nl') === 'nl');
     document.getElementById('taalEn').classList.toggle('actief', org.taal === 'en');
@@ -431,8 +435,11 @@
     { key:'logboeken', naam:'Logboeken' },
   ];
 
+  const DELTA_P_MODULE = { key:'delta_p', naam:'Project Delta P (kleuren, trend en organigram voor leidinggevenden)' };
+  const actieveModules = () => TOGGLEBARE_MODULES.concat(huidigeOrganisatie && huidigeOrganisatie.delta_p_beschikbaar && huidigeOrganisatie.delta_p_actief ? [DELTA_P_MODULE] : []);
+
   function renderModuleVinkjes(uitgeschakeld){
-    document.getElementById('moduleVinkjes').innerHTML = TOGGLEBARE_MODULES.map((m,i) => `
+    document.getElementById('moduleVinkjes').innerHTML = actieveModules().map((m,i) => `
       <label style="display:flex; align-items:center; gap:8px; ${i>0?'margin-top:10px':''}">
         <input type="checkbox" id="mod-${m.key}" style="width:auto" ${!uitgeschakeld.includes(m.key)?'checked':''} onchange="opslaanModuleVinkjes()"> ${m.naam}
       </label>
@@ -440,7 +447,7 @@
   }
 
   async function opslaanModuleVinkjes(){
-    const uitgeschakelde_modules = TOGGLEBARE_MODULES.filter(m => !document.getElementById('mod-'+m.key).checked).map(m=>m.key);
+    const uitgeschakelde_modules = actieveModules().filter(m => !document.getElementById('mod-'+m.key).checked).map(m=>m.key);
     const { error } = await supabaseClient.from('organisaties').update({ uitgeschakelde_modules }).eq('id', huidigeOrganisatie.id);
     if(error){ alert('Opslaan mislukt: ' + error.message); return; }
     huidigeOrganisatie.uitgeschakelde_modules = uitgeschakelde_modules;
@@ -459,6 +466,16 @@
       return;
     }
     huidigeOrganisatie.delta_p_actief = delta_p_actief;
+    if(delta_p_actief){
+      // Net aangezet: medewerkers zien het pas als je het ook bij Modules aanvinkt, zodat je het eerst rustig kunt inrichten.
+      const huidig = huidigeOrganisatie.uitgeschakelde_modules || [];
+      if(!huidig.includes('delta_p')){
+        const nieuw = huidig.concat(['delta_p']);
+        const r = await supabaseClient.from('organisaties').update({ uitgeschakelde_modules: nieuw }).eq('id', huidigeOrganisatie.id);
+        if(!r.error) huidigeOrganisatie.uitgeschakelde_modules = nieuw;
+      }
+    }
+    renderModuleVinkjes(huidigeOrganisatie.uitgeschakelde_modules || []);
   }
 
   async function opslaanWachtwoordInterval(){

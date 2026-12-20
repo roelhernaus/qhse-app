@@ -268,8 +268,8 @@
     { naam:'Stoffen', naam_en:'Substances', pagina:'qhse-stoffen.html', icon:'stoffen', moduleKey:'stoffen' },
     { naam:'Keuringen', naam_en:'Inspections', pagina:'qhse-keuringen.html', icon:'keuringen', moduleKey:'keuringen' },
     { naam:'Logboeken', naam_en:'Logbooks', pagina:'qhse-logboeken.html', icon:'logboeken', moduleKey:'logboeken' },
-    { naam:'Project Delta P', naam_en:'Project Delta P', pagina:'qhse-delta-p-leiding.html', icon:'deltap', deltaP:'leiding' },
-    { naam:'Organigram', naam_en:'Org chart', pagina:'qhse-delta-p-organigram.html', icon:'organigram', deltaP:'leiding' },
+    { naam:'Project Delta P', naam_en:'Project Delta P', pagina:'qhse-delta-p-leiding.html', icon:'deltap', deltaP:'leiding', moduleKey:'delta_p' },
+    { naam:'Organigram', naam_en:'Org chart', pagina:'qhse-delta-p-organigram.html', icon:'organigram', deltaP:'leiding', moduleKey:'delta_p' },
   ];
   const MODULES_BACKEND = [
     { naam:'Compliance', naam_en:'Compliance', pagina:'qhse-beheer-compliance.html', icon:'compliance', rollen:['admin','kam'] },
@@ -342,7 +342,7 @@
   }
 
   function isModuleZichtbaar(m){
-    if(m.deltaP === 'leiding') return deltaPActief && ikLeidinggevende;
+    if(m.deltaP === 'leiding' && !(deltaPActief && ikLeidinggevende)) return false;
     return !m.moduleKey || !uitgeschakeldeModules.includes(m.moduleKey);
   }
 

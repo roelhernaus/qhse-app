@@ -34,6 +34,9 @@
   .banner{ position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:12px; background:#1c1d1b; color:#fff; padding:9px 16px; font-size:13px; }
   .banner .strip{ display:flex; flex-shrink:0; border-radius:4px; overflow:hidden; }
   .banner .strip i{ display:block; width:14px; height:14px; }
+  .klik{ cursor:pointer; } .klik:hover rect:first-child{ filter:brightness(1.08); }
+  .ledenrij{ display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border); font-size:13.5px; }
+  .ledenkop{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-soft); margin:14px 0 2px; }
   .boomvak{ overflow:auto; background:#fafaf9; border:1px solid var(--border); border-radius:10px; padding:14px; }
   .legenda{ display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--text-soft); margin-top:12px; }
   .legenda i{ display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
@@ -87,6 +90,11 @@
     </div>
     <div class="fout verborgen" id="algFout"></div>
     <div class="boomvak"><div id="boom"></div></div>
+    <div id="ledenKaart" class="card verborgen" style="margin-top:14px">
+      <h2 id="ledenTitel">Wie valt hieronder?</h2>
+      <div class="meta" id="ledenUitleg"></div>
+      <div id="ledenLijst" style="margin-top:8px"></div>
+    </div>
     <div class="legenda">
       <span><i style="background:#1c1d1b"></i>Geen gegevens of te weinig personen</span>
       <span><i style="background:#c0392b"></i>Rood</span><span><i style="background:#e07b1a"></i>Oranje</span>
@@ -142,8 +150,8 @@
     ik = profiel;
     document.getElementById('wieBenIk').textContent = naamVan(profiel);
     document.getElementById('uitleg').textContent = isBeheer
-      ? 'Jij ziet de hele organisatie met cijfers, omdat QHSE het vangnet is. Leidinggevenden zien alleen kleuren van hun eigen onderdeel.'
-      : 'Je ziet de kleuren van jouw onderdeel. Een kleur verschijnt pas vanaf 3 personen met gegevens, filteren kan vanaf 5. Er staan geen cijfers of personen in.';
+      ? 'Jij ziet de hele organisatie met cijfers, omdat QHSE het vangnet is. Leidinggevenden zien alleen kleuren van hun eigen onderdeel. Klik op een blok om te zien wie erin vallen.'
+      : 'Je ziet de kleuren van jouw onderdeel. Een kleur verschijnt pas vanaf 3 personen met gegevens, filteren kan vanaf 5. Klik op een blok om te zien wie erin vallen of meedraaien (alleen namen, geen scores).';
     const { data: pb } = await supabaseClient.from('platform_beheerders').select('id').eq('profiel_id', user.id).maybeSingle();
     if(pb){
       isPlatform = true;
@@ -165,10 +173,35 @@
     const { data, error } = await supabaseClient.rpc('delta_p_organigram', params);
     if(error){ fout(error.message); document.getElementById('boom').innerHTML = ''; return; }
     const rijen = data || [];
+    laatsteRijen = rijen;
+    verberg('ledenKaart');
     const kanFilteren = isBeheer && !als ? true : rijen.some(r => r.filters_beschikbaar);
     document.getElementById('ovCat').disabled = !kanFilteren && params.p_categorie === 'totaal';
     document.getElementById('ovVar').disabled = !kanFilteren && !params.p_variabele;
     teken(rijen, isBeheer && !als);
+  }
+
+  let laatsteRijen = [];
+  async function toonLeden(id, soort){
+    const rij = laatsteRijen.find(r => r.node_id === id);
+    const kaart = document.getElementById('ledenKaart');
+    kaart.classList.remove('verborgen');
+    document.getElementById('ledenTitel').textContent = rij ? rij.naam : 'Wie valt hieronder?';
+    const lijst = document.getElementById('ledenLijst'), uitleg = document.getElementById('ledenUitleg');
+    lijst.innerHTML = '<div class="meta">Laden…</div>';
+    uitleg.textContent = soort === 'tak' ? 'Leden van deze tak.' : soort === 'locatie' ? 'Verantwoordelijken voor dit project of deze locatie.' : 'Iedereen die onder deze leidinggevende valt, ook via anderen.';
+    const params = { p_node: id, p_soort: soort === 'leider' ? 'leider' : soort };
+    const als = isPlatform ? document.getElementById('alsPersoon').value : '';
+    if(als) params.p_als = als;
+    const { data, error } = await supabaseClient.rpc('delta_p_organigram_leden', params);
+    if(error){ lijst.innerHTML = ''; fout(error.message); return; }
+    const groepen = {};
+    (data || []).forEach(r => { (groepen[r.via] = groepen[r.via] || []).push(r); });
+    lijst.innerHTML = Object.keys(groepen).map(g =>
+      '<div class="ledenkop">' + esc(g) + ' (' + groepen[g].length + ')</div>' +
+      groepen[g].map(r => '<div class="ledenrij"><span>' + esc(r.naam) + '</span><span class="meta">' + esc(r.functie || '') + '</span></div>').join('')).join('')
+      || '<div class="meta">Niemand.</div>';
+    kaart.scrollIntoView({ behavior:'smooth', block:'nearest' });
   }
 
   // ---- tekenen: nette boom met gekleurde lijnen ----
@@ -207,7 +240,7 @@
         ? r.score.toString().replace('.', ',') + (r.aantal != null ? ' · ' + r.aantal + ' pers.' : '')
         : (KLEUR_NL[r.kleur] || r.kleur);
       const naam = r.naam.length > 22 ? r.naam.slice(0, 21) + '…' : r.naam;
-      kaders += '<g><title>' + esc(r.naam) + '</title><rect x="' + (p.x - BW / 2) + '" y="' + (p.y - BH / 2) + '" width="' + BW + '" height="' + BH + '" rx="' + (r.soort === 'locatie' ? 26 : 10) + '" fill="' + kl + '"' +
+      kaders += '<g class="klik" onclick="toonLeden(\'' + esc(r.node_id) + '\',\'' + esc(r.soort) + '\')" tabindex="0" onkeydown="if(event.key===\'Enter\')toonLeden(\'' + esc(r.node_id) + '\',\'' + esc(r.soort) + '\')"><title>' + esc(r.naam) + ' — klik voor de personen</title><rect x="' + (p.x - BW / 2) + '" y="' + (p.y - BH / 2) + '" width="' + BW + '" height="' + BH + '" rx="' + (r.soort === 'locatie' ? 26 : 10) + '" fill="' + kl + '"' +
         (r.soort === 'tak' ? ' stroke="#fff" stroke-width="2" stroke-dasharray="5 4"' : '') + '/>' +
         (r.soort === 'tak' ? '<rect x="' + (p.x - BW / 2 + 4) + '" y="' + (p.y - BH / 2 + 4) + '" width="' + (BW - 8) + '" height="' + (BH - 8) + '" rx="7" fill="none" stroke="' + tekst + '" stroke-opacity=".7" stroke-dasharray="4 4"/>' : '') +
         '<text x="' + p.x + '" y="' + (p.y - 4) + '" text-anchor="middle" font-size="13" font-weight="600" fill="' + tekst + '">' + esc(naam) + '</text>' +

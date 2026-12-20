@@ -173,7 +173,7 @@
           <div class="meta" style="margin-top:6px">${count ?? 0} medewerker(s) in dienst · sinds ${new Date(org.aangemaakt_op).toLocaleDateString('nl-NL')}</div>
           <div class="row" style="margin-top:10px; gap:8px;">
             <button class="ghost" style="flex:1" onclick="toonPiekPerMaand('${org.id}', this)">📊 Facturering per maand</button>
-            <button class="primary" style="flex:1" onclick="actieveKlant={id:'${org.id}', naam:'${org.naam.replace(/'/g,"\\'")}', klantnummer:'${klantnummerMap[org.id] ?? '—'}', actief:${isActief}}; scherm='klantInstellingen'; render();">⚙️ Instellingen</button>
+            <button class="primary" style="flex:1" onclick="actieveKlant={id:'${org.id}', naam:'${org.naam.replace(/'/g,"\\'")}', klantnummer:'${klantnummerMap[org.id] ?? '—'}', actief:${isActief}, deltaP:${!!org.delta_p_beschikbaar}}; scherm='klantInstellingen'; render();">⚙️ Instellingen</button>
           </div>
           <div class="piek-tabel" style="margin-top:8px; display:none;"></div>
         </div>`;
@@ -202,6 +202,13 @@
         <button class="ghost" style="width:100%" onclick="wisselActief('${k.id}', ${k.actief})">${k.actief ? 'Op inactief zetten' : 'Weer activeren'}</button>
       </div>
 
+      <div class="eyebrow">Project Delta P</div>
+      <div class="card">
+        <div class="meta" style="margin-bottom:10px">Bepaalt of deze klant Project Delta P kan gebruiken. Staat het uit, dan ziet de klant de schakelaar niet en kan hij het niet aanzetten. De klant bepaalt zelf of hij het daarna inschakelt en wanneer medewerkers het zien.</div>
+        <div style="margin-bottom:10px"><b>Nu: ${k.deltaP ? 'beschikbaar voor de klant' : 'niet beschikbaar'}</b></div>
+        <button class="ghost" style="width:100%" onclick="wisselDeltaPBeschikbaar('${k.id}', ${k.deltaP})">${k.deltaP ? 'Niet meer beschikbaar maken' : 'Beschikbaar maken voor deze klant'}</button>
+      </div>
+
       <div class="eyebrow">Opruimen (testomgeving)</div>
       <div class="card">
         <button class="ghost" style="width:100%" onclick="maakAudittrailLeeg('${k.id}', '${k.naam.replace(/'/g,"\\'")}')">Audittrail leegmaken</button>
@@ -211,6 +218,14 @@
         <button class="ghost" style="width:100%; margin-top:8px" onclick="verwijderLogboekEntries('${k.id}', '${k.naam.replace(/'/g,"\\'")}')">Logboek-entries wissen</button>
       </div>
     `;
+  }
+
+  async function wisselDeltaPBeschikbaar(orgId, huidig){
+    if(huidig && !confirm('Project Delta P niet meer beschikbaar maken voor deze klant? Het wordt direct uitgezet en de klant kan het niet meer aanzetten. De opgeslagen gegevens blijven bewaard.')) return;
+    const { error } = await supabaseClient.from('organisaties').update({ delta_p_beschikbaar: !huidig }).eq('id', orgId);
+    if(error){ alert('Wijzigen mislukt: ' + error.message); return; }
+    if(actieveKlant && actieveKlant.id === orgId) actieveKlant.deltaP = !huidig;
+    await render();
   }
 
   async function wisselActief(orgId, huidigActief){
