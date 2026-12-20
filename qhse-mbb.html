@@ -243,18 +243,18 @@
     const { data: vestigingen } = await query;
     document.getElementById('lkVestiging').innerHTML = '<option value="">Vestiging — geen keuze</option>' + (vestigingen||[]).map(v => `<option value="${v.id}">${v.naam}</option>`).join('');
     const { data: locaties } = await supabaseClient.from('locaties').select('*').eq('organisatie_id', huidigProfiel.organisatie_id).order('naam');
-    document.getElementById('lkLocatie').innerHTML = '<option value="">Locatie/project — geen keuze</option>' + (locaties||[]).map(l => `<option value="${l.id}">${l.naam}</option>`).join('');
+    document.getElementById('lkLocatie').innerHTML = '<option value="">Kies een locatie of project</option>' + (locaties||[]).map(l => `<option value="${l.id}">${l.naam}</option>`).join('');
   }
 
   function renderLocatieKiezen(){
     return `
       <button class="ghost" style="margin-bottom:14px" onclick="scherm='lijst'; wachtendFormulierId=null; render();">← Terug</button>
       <div class="card">
-        <div class="eyebrow" style="margin-top:0">Waar voer je dit bezoek uit? (optioneel)</div>
-        <div class="meta" style="margin-bottom:10px">Zo kan achteraf gefilterd worden hoeveel WPI/MBB er per locatie, vestiging en regio zijn uitgevoerd.</div>
+        <div class="eyebrow" style="margin-top:0">Waar voer je dit bezoek uit?</div>
+        <div class="meta" style="margin-bottom:10px">Kies de locatie of het project. Zo telt het bezoek mee voor dat project en voor het overzicht per locatie en maand.</div>
         <select id="lkRegio" onchange="lkRegioGewijzigd()"><option value="">Regio — geen keuze</option></select>
         <select id="lkVestiging" style="margin-top:8px"><option value="">Vestiging — geen keuze</option></select>
-        <select id="lkLocatie" style="margin-top:8px"><option value="">Locatie/project — geen keuze</option></select>
+        <select id="lkLocatie" style="margin-top:8px"><option value="">Kies een locatie of project</option></select>
         <button class="primary" style="margin-top:16px; width:100%" onclick="bevestigLocatieEnStart()">Bezoek starten</button>
       </div>
     `;
@@ -262,6 +262,8 @@
 
   async function bevestigLocatieEnStart(){
     const locatie_id = document.getElementById('lkLocatie').value || null;
+    // Verplicht zodra de organisatie locaties of projecten heeft; zonder locaties kan het bezoek zonder.
+    if(!locatie_id && document.getElementById('lkLocatie').options.length > 1){ alert('Kies eerst de locatie of het project waar je de inspectie uitvoert.'); return; }
     const vestiging_id = document.getElementById('lkVestiging').value || null;
     const { data: nieuw, error: bezoekFout } = await supabaseClient
       .from('wpi_bezoeken').insert({ organisatie_id: huidigProfiel.organisatie_id, formulier_id: wachtendFormulierId, uitvoerder_id: huidigProfiel.id, locatie_id, vestiging_id })
