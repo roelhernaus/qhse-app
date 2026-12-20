@@ -42,6 +42,10 @@
   .banner{ position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:12px; background:#1c1d1b; color:#fff; padding:9px 16px; font-size:13px; }
   .banner .strip{ display:flex; flex-shrink:0; border-radius:4px; overflow:hidden; }
   .banner .strip i{ display:block; width:14px; height:14px; }
+  .trcel{ display:inline-block; width:26px; height:26px; border-radius:6px; vertical-align:middle; }
+  .trcel.zwart{ background:var(--k-zwart); } .trcel.rood{ background:var(--k-rood); } .trcel.oranje{ background:var(--k-oranje); }
+  .trcel.geel{ background:var(--k-geel); } .trcel.groen{ background:var(--k-groen); } .trcel.blauw{ background:var(--k-blauw); }
+  #trTabel th.w{ text-align:center; font-size:10.5px; padding:6px 3px; } #trTabel td.c{ text-align:center; padding:4px 3px; }
   .tegels{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; margin-top:12px; }
   .tegel{ border-radius:12px; padding:18px 16px; color:#fff; min-height:96px; display:flex; flex-direction:column; justify-content:space-between; }
   .tegel.zwart{ background:var(--k-zwart); } .tegel.rood{ background:var(--k-rood); } .tegel.oranje{ background:var(--k-oranje); }
@@ -85,7 +89,9 @@
   </div>
   <div class="tabs">
     <button id="tabknop-overzicht" onclick="kiesTab('overzicht')">Overzicht</button>
+    <button id="tabknop-trend" onclick="kiesTab('trend')">Trend</button>
     <button id="tabknop-afwezigheid" onclick="kiesTab('afwezigheid')">Afwezigheid</button>
+    <span id="alsBlok" class="verborgen"><select id="alsPersoon" onchange="kiesTab(huidigeTab)"></select></span>
   </div>
   <div class="fout verborgen" id="algFout"></div>
   <div class="melding verborgen" id="algOk"></div>
@@ -110,6 +116,30 @@
         <span><i style="background:#e8c21a"></i>Geel</span>
         <span><i style="background:#1c9468"></i>Groen: goed</span>
         <span><i style="background:#2a6fdb"></i>Blauw: alles gehaald</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-trend" class="verborgen">
+    <div class="card">
+      <h2>Hoe ontwikkelt het zich?</h2>
+      <div class="meta">Per week de kleur van jouw onderdeel, je team en je takken. Dezelfde regels als het overzicht: alleen kleuren, vanaf 3 personen met gegevens, filteren vanaf 5. De weken komen uit de opgeslagen historie, dus een trend bouwt zich op naarmate er weken voorbij gaan.</div>
+      <div class="balk">
+        <select id="trCat" onchange="laadTrend()">
+          <option value="totaal">Totaal</option><option value="wpi">WPI</option><option value="toolbox">Toolboxen</option><option value="actie">Acties</option><option value="melding">Meldingen</option><option value="incident">Incidenten</option>
+        </select>
+        <select id="trVar" onchange="laadTrend()">
+          <option value="">Alle onderwerpen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Aantal t.o.v. doel</option><option value="ernst">Zwaarte (incidenten)</option>
+        </select>
+        <select id="trWeken" onchange="laadTrend()">
+          <option value="13">Laatste 13 weken</option><option value="26">Laatste 26 weken</option><option value="52">Laatste jaar</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto"><table id="trTabel" style="min-width:420px"></table></div>
+      <div class="legenda">
+        <span><i style="background:#1c1d1b"></i>Geen gegevens of te weinig personen</span>
+        <span><i style="background:#c0392b"></i>Rood</span><span><i style="background:#e07b1a"></i>Oranje</span>
+        <span><i style="background:#e8c21a"></i>Geel</span><span><i style="background:#1c9468"></i>Groen</span><span><i style="background:#2a6fdb"></i>Blauw</span>
       </div>
     </div>
   </div>
@@ -145,7 +175,8 @@
     if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verbergUitlog); else verbergUitlog();
   }
 
-  let ik = null, mensen = [];
+  let ik = null, mensen = [], isPlatform = false, huidigeTab = 'overzicht';
+  const alsId = () => (isPlatform ? document.getElementById('alsPersoon').value : '') || null;
   const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
   const toon = id => document.getElementById(id).classList.remove('verborgen');
   const verberg = id => document.getElementById(id).classList.add('verborgen');
@@ -173,8 +204,17 @@
     if(!profiel){ geenToegang('Profiel niet gevonden.'); return; }
     const { data: org } = await supabaseClient.from('organisaties').select('delta_p_actief').eq('id', profiel.organisatie_id).single();
     if(!org || !org.delta_p_actief){ geenToegang('Project Delta P staat niet aan in jouw organisatie.'); return; }
-    if(!profiel.is_leidinggevende){ geenToegang('Dit scherm is voor leidinggevenden.'); return; }
+    const { data: pb } = await supabaseClient.from('platform_beheerders').select('id').eq('profiel_id', user.id).maybeSingle();
+    isPlatform = !!pb;
+    if(!profiel.is_leidinggevende && !isPlatform){ geenToegang('Dit scherm is voor leidinggevenden.'); return; }
     ik = profiel;
+    if(isPlatform){
+      const { data: leiders } = await supabaseClient.from('profielen').select('id, voornaam, achternaam')
+        .eq('organisatie_id', profiel.organisatie_id).eq('is_leidinggevende', true).eq('in_dienst', true).order('achternaam');
+      document.getElementById('alsPersoon').innerHTML = (profiel.is_leidinggevende ? '<option value="">Mijzelf</option>' : '<option value="">— kies een leidinggevende —</option>') +
+        (leiders || []).map(l => '<option value="' + esc(l.id) + '">Bekijk als ' + esc(naamVan(l)) + '</option>').join('');
+      toon('alsBlok');
+    }
     document.getElementById('wieBenIk').textContent = naamVan(profiel);
     const { data: dir } = await supabaseClient.from('profielen')
       .select('id, voornaam, achternaam').eq('leidinggevende_id', profiel.id).eq('in_dienst', true).order('achternaam');
@@ -186,16 +226,20 @@
 
   async function kiesTab(id){
     wis();
-    ['overzicht','afwezigheid'].forEach(t => { verberg('tab-' + t); document.getElementById('tabknop-' + t).classList.remove('actief'); });
+    huidigeTab = id;
+    ['overzicht','trend','afwezigheid'].forEach(t => { verberg('tab-' + t); document.getElementById('tabknop-' + t).classList.remove('actief'); });
     toon('tab-' + id); document.getElementById('tabknop-' + id).classList.add('actief');
-    if(id === 'overzicht') await laadOverzicht(); else await laadAfwezigheid();
+    if(id === 'overzicht') await laadOverzicht(); else if(id === 'trend') await laadTrend(); else await laadAfwezigheid();
   }
 
   const KLEURTEKST = { zwart:'Geen gegevens of te weinig personen', rood:'Rood', oranje:'Oranje', geel:'Geel', groen:'Groen', blauw:'Blauw' };
   async function laadOverzicht(){
     wis();
     const cat = document.getElementById('ovCat').value, v = document.getElementById('ovVar').value || null;
-    const { data, error } = await supabaseClient.rpc('delta_p_mijn_overzicht', { p_categorie: cat, p_variabele: v });
+    const params = { p_categorie: cat, p_variabele: v };
+    if(alsId()) params.p_als = alsId();
+    if(isPlatform && !ik.is_leidinggevende && !alsId()){ document.getElementById('tegels').innerHTML = '<div class="meta">Kies bovenaan een leidinggevende om mee te kijken.</div>'; return; }
+    const { data, error } = await supabaseClient.rpc('delta_p_mijn_overzicht', params);
     if(error){ fout(error.message); document.getElementById('tegels').innerHTML = ''; return; }
     const rijen = data || [];
     const filtersMogelijk = rijen.some(r => r.soort === 'totaal' && r.filters_beschikbaar);
@@ -204,6 +248,26 @@
     document.getElementById('tegels').innerHTML = rijen.map(r =>
       '<div class="tegel ' + esc(r.kleur) + '"><b>' + esc(r.naam) + '</b><span>' + esc(KLEURTEKST[r.kleur] || r.kleur) + '</span></div>').join('')
       || '<div class="meta">Nog geen onderdelen om te tonen.</div>';
+  }
+
+  async function laadTrend(){
+    wis();
+    const tabel = document.getElementById('trTabel');
+    if(isPlatform && !ik.is_leidinggevende && !alsId()){ tabel.innerHTML = '<tr><td class="meta">Kies bovenaan een leidinggevende om mee te kijken.</td></tr>'; return; }
+    const params = { p_categorie: document.getElementById('trCat').value, p_variabele: document.getElementById('trVar').value || null,
+                     p_weken: Number(document.getElementById('trWeken').value) };
+    if(alsId()) params.p_als = alsId();
+    const { data, error } = await supabaseClient.rpc('delta_p_mijn_trend', params);
+    if(error){ fout(error.message); tabel.innerHTML = ''; return; }
+    const weken = [...new Set((data || []).map(r => r.week))].sort();
+    const items = [], gezien = {};
+    (data || []).forEach(r => { const k = r.soort + '|' + r.id; if(!gezien[k]){ gezien[k] = { naam: r.naam, per: {} }; items.push(gezien[k]); } gezien[k].per[r.week] = r.kleur; });
+    const kort = w => w.slice(8, 10) + '-' + w.slice(5, 7);
+    tabel.innerHTML = '<thead><tr><th>Onderdeel</th>' + weken.map(w => '<th class="w" title="Week vanaf ' + esc(w) + '">' + esc(kort(w)) + '</th>').join('') + '</tr></thead><tbody>' +
+      (items.map(it => '<tr><td>' + esc(it.naam) + '</td>' + weken.map(w => {
+        const k = it.per[w] || 'zwart';
+        return '<td class="c"><span class="trcel ' + esc(k) + '" role="img" aria-label="' + esc(it.naam + ', week van ' + w + ': ' + k) + '" title="' + esc(w + ': ' + k) + '"></span></td>';
+      }).join('') + '</tr>').join('') || '<tr><td class="meta">Nog niets om te tonen.</td></tr>') + '</tbody>';
   }
 
   async function laadAfwezigheid(){

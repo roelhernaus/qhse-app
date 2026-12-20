@@ -105,6 +105,7 @@
           <option value="">Alle variabelen</option><option value="kwaliteit">Kwaliteit</option><option value="doorlooptijd">Doorlooptijd</option><option value="stand">Stand t.o.v. quotum</option><option value="ernst">Zwaarte (incidenten)</option>
         </select>
         <button onclick="historieNu()">Scores nu vastleggen voor trends</button>
+        <button onclick="historieTerug()">Historie terugrekenen (13 weken)</button>
       </div>
       <div class="scroll"><table><thead><tr><th>Persoon</th><th>Nr.</th><th>Score</th><th>Kleur</th></tr></thead><tbody id="ovBody"></tbody></table></div>
     </div>
@@ -304,6 +305,13 @@
     const t = await supabaseClient.rpc('delta_p_persoon_trend', { p_profiel: id, p_dagen: 180 });
     document.getElementById('trendBody').innerHTML = t.error ? '' : ((t.data || []).map(r =>
       '<tr><td>' + esc(r.week) + '</td><td>' + fmt(r.score) + '</td><td>' + chip(r.kleur) + '</td></tr>').join('') || '<tr><td colspan="3" class="meta">Nog geen historie.</td></tr>');
+  }
+  async function historieTerug(){
+    if(!confirm('De scores van de afgelopen 13 weken terugrekenen en opslaan? Zo zie je meteen een trend. Bestaande vastleggingen van dezelfde dag worden bijgewerkt.')) return;
+    wis();
+    const { data, error } = await supabaseClient.rpc('delta_p_historie_terugrekenen', { p_weken: 13 });
+    if(error) fout(error.message); else ok('Historie teruggerekend: ' + data + ' momenten vastgelegd.');
+    await laadOverzicht();
   }
   async function historieNu(){
     wis();
