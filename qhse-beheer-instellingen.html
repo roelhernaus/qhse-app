@@ -164,6 +164,18 @@
   <div class="card" id="mailKaart" style="display:none">
     <div class="meta" style="margin-bottom:10px">Bepaal wie een e-mail krijgt bij welke gebeurtenis. Alles staat standaard uit. Een mail bevat bewust weinig inhoud (geen namen of letseldetails), alleen wat nodig is om de app te openen. Anonieme meldingen leveren nooit een mail aan de melder op.</div>
     <div class="meta" id="mailRouteTekst" style="margin-bottom:12px"></div>
+    <div id="mailAkkoordBlok" style="display:none; border:1px solid var(--lijn, #ddd); border-radius:10px; padding:14px; margin-bottom:12px">
+      <div style="font-weight:600; margin-bottom:6px">Voorwaarden voor e-mailmeldingen</div>
+      <div class="meta" style="margin-bottom:8px">Lees dit voordat je e-mailmeldingen inschakelt. Zonder akkoord wordt er geen enkele e-mail verstuurd.</div>
+      <ul id="mailVoorwaardenLijst" style="margin:0 0 10px 18px; padding:0; font-size:13.5px; line-height:1.5"></ul>
+      <label style="display:flex; align-items:flex-start; gap:8px; font-weight:400">
+        <input type="checkbox" style="width:auto; margin-top:3px" id="mailAkkoordVak" onchange="document.getElementById('mailAkkoordKnop').disabled = !this.checked">
+        <span>Ik heb de voorwaarden gelezen en ga namens onze organisatie akkoord. Dit wordt met mijn naam en de datum vastgelegd.</span>
+      </label>
+      <button class="ghost" id="mailAkkoordKnop" style="margin-top:10px" disabled onclick="geefMailAkkoord()">Akkoord</button>
+    </div>
+    <div class="meta" id="mailAkkoordStatus" style="display:none; margin-bottom:12px"></div>
+    <div id="mailInhoud">
     <div id="mailMatrix"></div>
     <label style="margin-top:14px">Vanaf welke ernst is een incident "ernstig"? (dan gaat ook de hele lijn omhoog mee)</label>
     <select id="mailDrempel" onchange="opslaanMailInstellingen()">
@@ -185,6 +197,7 @@
       <span class="meta" id="mailTestUitslag" style="margin-left:8px"></span>
     </div>
     <div id="mailWachtrij"></div>
+    </div>
     <div class="fout verborgen" id="mailFout" style="margin-top:12px"></div>
   </div>
 
@@ -491,6 +504,21 @@
   ];
   const MAIL_ROUTE_TEKST = { eigen:'Verzending: via jullie eigen mailserver.', platform:'Verzending: via AppVoorVeiligheid.' };
   const mailAan = {};
+  const MAIL_VOORWAARDEN_VERSIE = 'v1-2026-12';   // moet gelijk zijn aan mail_voorwaarden_versie() in de database
+  const MAIL_VOORWAARDEN = {
+    gemeenschappelijk: [
+      'E-mail is een hulpmiddel en geen garantie. Een e-mail kan te laat of niet aankomen, of in de spam terechtkomen. De app is altijd leidend: acties, meldingen en incidenten staan in de app. Jullie mogen er niet van uitgaan dat iemand alleen via e-mail op de hoogte komt en blijven zelf verantwoordelijk voor het tijdig opvolgen.',
+      'Jullie bepalen zelf wie welke e-mails krijgt, informeren medewerkers daarover en raadplegen waar nodig de medezeggenschap.',
+      'Voor het versturen worden e-mailadressen en een korte berichttekst verwerkt namens jullie organisatie, onder de afspraken in de verwerkersovereenkomst.',
+      'Jullie kunnen e-mailmeldingen op elk moment weer uitzetten.'
+    ],
+    platform: [
+      'AppVoorVeiligheid verstuurt e-mail op basis van beste inspanning, zonder garantie op bezorging, snelheid of beschikbaarheid. Gebruik van deze route is op eigen risico. Voor schade door niet, te laat of onjuist bezorgde e-mail is de aansprakelijkheid van AppVoorVeiligheid beperkt, zoals bepaald in de overeenkomst en de algemene voorwaarden.'
+    ],
+    eigen: [
+      'De e-mail loopt via jullie eigen mailserver. De instellingen, beveiliging, bereikbaarheid en wachtwoorden van die server zijn jullie eigen verantwoordelijkheid. Problemen daardoor (zoals niet bezorgde mail, misbruik of storing) vallen buiten de verantwoordelijkheid en aansprakelijkheid van AppVoorVeiligheid.'
+    ]
+  };
   function escM(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
 
   async function laadMail(org){
@@ -500,6 +528,22 @@
     if(!aan) return;
     document.getElementById('mailRouteTekst').textContent = MAIL_ROUTE_TEKST[org.mail_route] || '';
     document.getElementById('mailTestBlok').style.display = org.mail_route === 'platform' ? '' : 'none';
+    const { data: akk } = await supabaseClient.from('mail_akkoord').select('naam, akkoord_op')
+      .eq('organisatie_id', org.id).eq('versie', MAIL_VOORWAARDEN_VERSIE).eq('route', org.mail_route).maybeSingle();
+    const heeftAkkoord = !!akk;
+    const blok = document.getElementById('mailAkkoordBlok'), status = document.getElementById('mailAkkoordStatus');
+    blok.style.display = heeftAkkoord ? 'none' : '';
+    status.style.display = heeftAkkoord ? '' : 'none';
+    document.getElementById('mailInhoud').style.display = heeftAkkoord ? '' : 'none';
+    if(heeftAkkoord){
+      status.textContent = 'Akkoord gegeven door ' + akk.naam + ' op ' + new Date(akk.akkoord_op).toLocaleDateString('nl-NL') + ' (voorwaarden ' + MAIL_VOORWAARDEN_VERSIE + ').';
+    } else {
+      const punten = (MAIL_VOORWAARDEN[org.mail_route] || []).concat(MAIL_VOORWAARDEN.gemeenschappelijk);
+      document.getElementById('mailVoorwaardenLijst').innerHTML = punten.map(p => '<li style="margin-bottom:6px">' + escM(p) + '</li>').join('');
+      document.getElementById('mailAkkoordVak').checked = false;
+      document.getElementById('mailAkkoordKnop').disabled = true;
+      return;
+    }
     const [{ data: matrix }, { data: inst }] = await Promise.all([
       supabaseClient.from('mail_matrix').select('gebeurtenis, ontvanger, aan').eq('organisatie_id', org.id),
       supabaseClient.from('mail_instellingen').select('*').eq('organisatie_id', org.id).maybeSingle()
@@ -538,6 +582,14 @@
     }
     knop.disabled = false;
     await laadMailWachtrij();
+  }
+
+  async function geefMailAkkoord(){
+    const foutEl = document.getElementById('mailFout'); foutEl.classList.add('verborgen');
+    const knop = document.getElementById('mailAkkoordKnop'); knop.disabled = true;
+    const { error } = await supabaseClient.rpc('mail_akkoord_geven', { p_versie: MAIL_VOORWAARDEN_VERSIE });
+    if(error){ foutEl.textContent = 'Akkoord opslaan mislukt: ' + error.message; foutEl.classList.remove('verborgen'); knop.disabled = false; return; }
+    await laadMail(huidigeOrganisatie);
   }
 
   async function wijzigMail(gebeurtenis, ontvanger){
