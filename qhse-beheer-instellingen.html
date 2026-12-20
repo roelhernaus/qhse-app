@@ -160,6 +160,30 @@
     <div class="fout verborgen" id="deltaPFout" style="margin-top:12px"></div>
   </div>
 
+  <div class="eyebrow" id="mailKop" style="display:none">E-mailmeldingen</div>
+  <div class="card" id="mailKaart" style="display:none">
+    <div class="meta" style="margin-bottom:10px">Bepaal wie een e-mail krijgt bij welke gebeurtenis. Alles staat standaard uit. Een mail bevat bewust weinig inhoud (geen namen of letseldetails), alleen wat nodig is om de app te openen. Anonieme meldingen leveren nooit een mail aan de melder op.</div>
+    <div class="meta" id="mailRouteTekst" style="margin-bottom:12px"></div>
+    <div id="mailMatrix"></div>
+    <label style="margin-top:14px">Vanaf welke ernst is een incident "ernstig"? (dan gaat ook de hele lijn omhoog mee)</label>
+    <select id="mailDrempel" onchange="opslaanMailInstellingen()">
+      <option value="3">Ongeval met letsel of verzuim, en brand</option>
+      <option value="4">Verzuim van meer dan 1 dag</option>
+      <option value="6">Verzuim van meer dan 3 werkdagen, beroepsziekte</option>
+      <option value="10">Blijvend letsel</option>
+      <option value="20">Dodelijk ongeval</option>
+    </select>
+    <label style="margin-top:12px">Nieuwe acties</label>
+    <select id="mailActiesModus" onchange="opslaanMailInstellingen()">
+      <option value="direct">Direct een mail per actie</option>
+      <option value="dagelijks">Eén dagelijks overzicht</option>
+    </select>
+    <div class="eyebrow" style="margin-top:18px">Wachtrij (laatste 20)</div>
+    <div class="meta" style="margin-bottom:8px">Dit is wat er verstuurd wordt of zou worden. Het verzenden zelf wordt binnenkort ingeschakeld.</div>
+    <div id="mailWachtrij"></div>
+    <div class="fout verborgen" id="mailFout" style="margin-top:12px"></div>
+  </div>
+
   <div class="eyebrow">Voertaal</div>
   <div class="card">
     <div class="meta" style="margin-bottom:10px">Bepaalt de taal van het systeem voor iedereen binnen jouw organisatie. Wat mensen zelf invullen (meldingen, documenten) verandert hierdoor niet — alleen de knoppen, labels en teksten van de app zelf.</div>
@@ -329,6 +353,7 @@
     const deltaPBeschikbaar = !!org.delta_p_beschikbaar;
     document.getElementById('deltaPKop').style.display = deltaPBeschikbaar ? '' : 'none';
     document.getElementById('deltaPKaart').style.display = deltaPBeschikbaar ? '' : 'none';
+    await laadMail(org);
     document.getElementById('wachtwoordInterval').value = org.wachtwoord_interval_maanden || '';
     document.getElementById('taalNl').classList.toggle('actief', (org.taal || 'nl') === 'nl');
     document.getElementById('taalEn').classList.toggle('actief', org.taal === 'en');
@@ -451,6 +476,73 @@
     const { error } = await supabaseClient.from('organisaties').update({ uitgeschakelde_modules }).eq('id', huidigeOrganisatie.id);
     if(error){ alert('Opslaan mislukt: ' + error.message); return; }
     huidigeOrganisatie.uitgeschakelde_modules = uitgeschakelde_modules;
+  }
+
+  // ---- E-mailmeldingen (fase 1: instellen en de wachtrij bekijken; verzenden volgt) ----
+  const MAIL_MATRIX = [
+    { g:'inspectieopdracht', titel:'Nieuwe inspectieopdracht', klaar:true, o:[['uitvoerder','De uitvoerder']] },
+    { g:'actie', titel:'Nieuwe actie voor iemand', klaar:false, o:[['actiehouder','De persoon die de actie krijgt']] },
+    { g:'incident', titel:'Incident of onveilige situatie op een project', klaar:false, o:[['verantwoordelijke','Projectverantwoordelijke'],['melder','Melder (nooit bij een anonieme melding)'],['qhse','QHSE']] },
+    { g:'incident_ernstig', titel:'Ernstig incident', klaar:false, o:[['verantwoordelijke','Projectverantwoordelijke'],['melder','Melder (nooit bij een anonieme melding)'],['qhse','QHSE'],['lijn_omhoog','Alle leidinggevenden in de lijn omhoog']] }
+  ];
+  const MAIL_ROUTE_TEKST = { eigen:'Verzending: via jullie eigen mailserver.', platform:'Verzending: via AppVoorVeiligheid.' };
+  const mailAan = {};
+  function escM(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+
+  async function laadMail(org){
+    const aan = !!org.mail_route && org.mail_route !== 'geen';
+    document.getElementById('mailKop').style.display = aan ? '' : 'none';
+    document.getElementById('mailKaart').style.display = aan ? '' : 'none';
+    if(!aan) return;
+    document.getElementById('mailRouteTekst').textContent = MAIL_ROUTE_TEKST[org.mail_route] || '';
+    const [{ data: matrix }, { data: inst }] = await Promise.all([
+      supabaseClient.from('mail_matrix').select('gebeurtenis, ontvanger, aan').eq('organisatie_id', org.id),
+      supabaseClient.from('mail_instellingen').select('*').eq('organisatie_id', org.id).maybeSingle()
+    ]);
+    (matrix || []).forEach(r => { mailAan[r.gebeurtenis + '|' + r.ontvanger] = r.aan; });
+    document.getElementById('mailDrempel').value = String(inst ? Number(inst.incident_drempel_punten) : 3);
+    document.getElementById('mailActiesModus').value = inst ? inst.acties_modus : 'direct';
+    document.getElementById('mailMatrix').innerHTML = MAIL_MATRIX.map(m => `
+      <div style="margin-top:12px">
+        <div style="font-weight:600; font-size:13.5px">${escM(m.titel)} ${m.klaar ? '' : '<span class="meta" style="font-weight:400">(wordt nog aangesloten)</span>'}</div>
+        ${m.o.map(([ont, naam]) => `
+          <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-weight:400">
+            <input type="checkbox" style="width:auto" id="mm-${m.g}-${ont}" ${mailAan[m.g + '|' + ont] ? 'checked' : ''} onchange="wijzigMail('${m.g}','${ont}')"> ${escM(naam)}
+          </label>`).join('')}
+      </div>`).join('');
+    await laadMailWachtrij();
+  }
+
+  async function wijzigMail(gebeurtenis, ontvanger){
+    const vak = document.getElementById('mm-' + gebeurtenis + '-' + ontvanger);
+    const foutEl = document.getElementById('mailFout'); foutEl.classList.add('verborgen');
+    const { error } = await supabaseClient.from('mail_matrix')
+      .upsert({ organisatie_id: huidigeOrganisatie.id, gebeurtenis, ontvanger, aan: vak.checked }, { onConflict: 'organisatie_id,gebeurtenis,ontvanger' });
+    if(error){ vak.checked = !vak.checked; foutEl.textContent = 'Opslaan mislukt: ' + error.message; foutEl.classList.remove('verborgen'); return; }
+    mailAan[gebeurtenis + '|' + ontvanger] = vak.checked;
+  }
+
+  async function opslaanMailInstellingen(){
+    const foutEl = document.getElementById('mailFout'); foutEl.classList.add('verborgen');
+    const { error } = await supabaseClient.from('mail_instellingen').upsert({
+      organisatie_id: huidigeOrganisatie.id,
+      incident_drempel_punten: Number(document.getElementById('mailDrempel').value),
+      acties_modus: document.getElementById('mailActiesModus').value
+    }, { onConflict: 'organisatie_id' });
+    if(error){ foutEl.textContent = 'Opslaan mislukt: ' + error.message; foutEl.classList.remove('verborgen'); }
+  }
+
+  async function laadMailWachtrij(){
+    const { data, error } = await supabaseClient.from('mail_wachtrij')
+      .select('aangemaakt_op, onderwerp, status, ontvanger:profielen!ontvanger_id(voornaam, achternaam)')
+      .eq('organisatie_id', huidigeOrganisatie.id).order('aangemaakt_op', { ascending:false }).limit(20);
+    const el = document.getElementById('mailWachtrij');
+    if(error){ el.innerHTML = '<div class="meta">Kon de wachtrij niet laden.</div>'; return; }
+    el.innerHTML = (data || []).map(r => `
+      <div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid var(--border); font-size:12.5px">
+        <span>${escM(r.onderwerp)} → ${r.ontvanger ? escM(r.ontvanger.voornaam + ' ' + r.ontvanger.achternaam) : '—'}</span>
+        <span class="meta">${new Date(r.aangemaakt_op).toLocaleString('nl-NL')} · ${escM(r.status)}</span>
+      </div>`).join('') || '<div class="meta">Nog niets in de wachtrij.</div>';
   }
 
   async function opslaanDeltaP(){

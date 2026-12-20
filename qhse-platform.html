@@ -173,7 +173,7 @@
           <div class="meta" style="margin-top:6px">${count ?? 0} medewerker(s) in dienst · sinds ${new Date(org.aangemaakt_op).toLocaleDateString('nl-NL')}</div>
           <div class="row" style="margin-top:10px; gap:8px;">
             <button class="ghost" style="flex:1" onclick="toonPiekPerMaand('${org.id}', this)">📊 Facturering per maand</button>
-            <button class="primary" style="flex:1" onclick="actieveKlant={id:'${org.id}', naam:'${org.naam.replace(/'/g,"\\'")}', klantnummer:'${klantnummerMap[org.id] ?? '—'}', actief:${isActief}, deltaP:${!!org.delta_p_beschikbaar}}; scherm='klantInstellingen'; render();">⚙️ Instellingen</button>
+            <button class="primary" style="flex:1" onclick="actieveKlant={id:'${org.id}', naam:'${org.naam.replace(/'/g,"\\'")}', klantnummer:'${klantnummerMap[org.id] ?? '—'}', actief:${isActief}, deltaP:${!!org.delta_p_beschikbaar}, mailRoute:'${org.mail_route || 'geen'}'}; scherm='klantInstellingen'; render();">⚙️ Instellingen</button>
           </div>
           <div class="piek-tabel" style="margin-top:8px; display:none;"></div>
         </div>`;
@@ -209,6 +209,16 @@
         <button class="ghost" style="width:100%" onclick="wisselDeltaPBeschikbaar('${k.id}', ${k.deltaP})">${k.deltaP ? 'Niet meer beschikbaar maken' : 'Beschikbaar maken voor deze klant'}</button>
       </div>
 
+      <div class="eyebrow">E-mailmeldingen</div>
+      <div class="card">
+        <div class="meta" style="margin-bottom:10px">Bepaalt langs welke weg deze klant e-mails kan versturen. De klant kiest zelf wie welke mails krijgt, maar kan de route niet wijzigen. Bij "Geen" staat mail voor deze klant uit.</div>
+        <select onchange="wisselMailRoute('${k.id}', this.value)">
+          <option value="geen" ${k.mailRoute === 'geen' ? 'selected' : ''}>Geen — mail staat uit</option>
+          <option value="eigen" ${k.mailRoute === 'eigen' ? 'selected' : ''}>Eigen mailserver van de klant</option>
+          <option value="platform" ${k.mailRoute === 'platform' ? 'selected' : ''}>Via AppVoorVeiligheid</option>
+        </select>
+      </div>
+
       <div class="eyebrow">Opruimen (testomgeving)</div>
       <div class="card">
         <button class="ghost" style="width:100%" onclick="maakAudittrailLeeg('${k.id}', '${k.naam.replace(/'/g,"\\'")}')">Audittrail leegmaken</button>
@@ -225,6 +235,13 @@
     const { error } = await supabaseClient.from('organisaties').update({ delta_p_beschikbaar: !huidig }).eq('id', orgId);
     if(error){ alert('Wijzigen mislukt: ' + error.message); return; }
     if(actieveKlant && actieveKlant.id === orgId) actieveKlant.deltaP = !huidig;
+    await render();
+  }
+
+  async function wisselMailRoute(orgId, route){
+    const { error } = await supabaseClient.from('organisaties').update({ mail_route: route }).eq('id', orgId);
+    if(error){ alert('Wijzigen mislukt: ' + error.message); await render(); return; }
+    if(actieveKlant && actieveKlant.id === orgId) actieveKlant.mailRoute = route;
     await render();
   }
 
