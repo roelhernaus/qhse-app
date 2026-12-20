@@ -168,7 +168,7 @@
     const { data: profiel, error } = await supabaseClient.from('profielen').select('id, voornaam, achternaam, rol, organisatie_id').eq('id', user.id).single();
     if(error){ alert('Kon profiel niet laden: ' + error.message); return; }
     huidigProfiel = profiel;
-    document.getElementById('laad-scherm').classList.add('verborgen');
+    document.getElementById('laad-scherm').style.display = 'none';
     document.getElementById('login-scherm').classList.add('verborgen');
     if(profiel.rol !== 'admin' && profiel.rol !== 'kam'){ document.getElementById('geen-toegang').classList.remove('verborgen'); return; }
     document.getElementById('wieBenIk').textContent = profiel.voornaam + ' ' + profiel.achternaam + ' · ' + profiel.rol;
@@ -213,7 +213,7 @@
   }
 
   supabaseClient.auth.getSession().then(({ data:{ session } }) => {
-    document.getElementById('laad-scherm').classList.add('verborgen');
+    document.getElementById('laad-scherm').style.display = 'none';
     if(session){ initApp(); } else { document.getElementById('login-scherm').classList.remove('verborgen'); }
   });
 </script>
