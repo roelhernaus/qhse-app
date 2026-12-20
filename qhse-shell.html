@@ -626,6 +626,9 @@
     const { data: toolboxControles } = await supabaseClient.from('toolbox_controle_ontvangers').select('id').eq('profiel_id', huidigProfielId).eq('beantwoord', false);
     aantal += (toolboxControles||[]).length;
 
+    const { data: wpiOpdrachten } = await supabaseClient.rpc('wpi_opdrachten_overzicht');
+    aantal += (wpiOpdrachten||[]).filter(o => o.rol === 'voor_mij').length;
+
     openstaandeActiesAantal = aantal;
     heeftOpenstaandeAlert = alert;
     pasActiesBadgeToe();

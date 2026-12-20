@@ -178,7 +178,7 @@
           <label>Meldingen per persoon per jaar (doel)</label><input type="number" min="0" id="inst_meldingen_per_jaar">
           <label>Acties: dagen eerder klaar voor de maximale score</label><input type="number" min="1" id="inst_actie_marge_plafond_dagen">
           <label>Acties: score als je precies op de deadline klaar bent (0 t/m 10)</label><input type="number" min="0" max="10" step="0.5" id="inst_actie_op_deadline_score">
-          <label>Inspecties (WPI en MBB) per project per jaar (doel)</label><input type="number" min="0" id="inst_project_inspecties_per_jaar">
+          <label>Inspecties (WPI en MBB) per project per maand (minimum)</label><input type="number" min="0" id="inst_project_inspecties_per_maand">
           <label>Incidenten: aantal punten waarbij de score op 5 uitkomt</label><input type="number" min="0.5" step="0.5" id="inst_incident_halve_punten">
         </div>
       </div>
@@ -208,7 +208,7 @@
     { key:'actie.marge',        naam:'Acties: doorlooptijd',         std:1.0 },
     { key:'melding.aantal',     naam:'Meldingen: aantal eigen meldingen', std:0.5 },
     { key:'project.incident',   naam:'Project: incidenten en meldingen naar ernst', std:1.0 },
-    { key:'project.inspecties', naam:'Project: aantal inspecties (WPI en MBB) t.o.v. jaardoel', std:2.0 },
+    { key:'project.inspecties', naam:'Project: maanden met minstens één inspectie (WPI/MBB)', std:2.0 },
     { key:'project.acties',     naam:'Project: deadlines van de acties uit inspecties', std:1.0 },
     { key:'niveau.locatie',     naam:'Weging van projecten/locaties waar de leidinggevende zelf verantwoordelijk voor is', std:1.0 },
     { key:'niveau.hoofdlijn',   naam:'Weging van de hoofdlijn t.o.v. takken', std:1.0 },
@@ -474,8 +474,8 @@
   }
 
   // ---------- Instellingen ----------
-  const INST = ['toolbox_geven_per_jaar','toolbox_ontvangen_per_jaar','wpi_min_per_maand','actie_marge_plafond_dagen','meldingen_per_jaar','actie_op_deadline_score','incident_halve_punten','project_inspecties_per_jaar'];
-  const INST_STD = { toolbox_geven_per_jaar:12, toolbox_ontvangen_per_jaar:10, wpi_min_per_maand:1, actie_marge_plafond_dagen:14, meldingen_per_jaar:4, actie_op_deadline_score:3, incident_halve_punten:3, project_inspecties_per_jaar:12 };
+  const INST = ['toolbox_geven_per_jaar','toolbox_ontvangen_per_jaar','wpi_min_per_maand','actie_marge_plafond_dagen','meldingen_per_jaar','actie_op_deadline_score','incident_halve_punten','project_inspecties_per_maand'];
+  const INST_STD = { toolbox_geven_per_jaar:12, toolbox_ontvangen_per_jaar:10, wpi_min_per_maand:1, actie_marge_plafond_dagen:14, meldingen_per_jaar:4, actie_op_deadline_score:3, incident_halve_punten:3, project_inspecties_per_maand:1 };
   async function laadInstellingen(){
     wis();
     const { data, error } = await supabaseClient.from('delta_p_instellingen').select('*').eq('organisatie_id', ik.organisatie_id).maybeSingle();

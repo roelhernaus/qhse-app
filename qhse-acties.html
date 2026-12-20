@@ -190,6 +190,15 @@
       if(!gedaan) items.push({ bron:'Toolbox', isAlert:false, omschrijving: tb.naam, pagina:'qhse-toolboxen.html?geef=' + tb.id + '&naam=' + encodeURIComponent(tb.naam) });
     }
 
+    // Inspectieopdrachten die aan mij zijn gegeven (VCA 7.1)
+    const { data: opdrachten } = await supabaseClient.rpc('wpi_opdrachten_overzicht');
+    for(const o of (opdrachten||[]).filter(x => x.rol === 'voor_mij')){
+      const teLaat = o.deadline < new Date().toISOString().slice(0, 10);
+      items.push({ bron:'Inspectieopdracht', isAlert: teLaat,
+        omschrijving: 'Werkplekinspectie op ' + o.locatie_naam + ' — van ' + o.opdrachtgever + ', uiterlijk ' + new Date(o.deadline + 'T00:00:00').toLocaleDateString('nl-NL') + (teLaat ? ' (te laat)' : ''),
+        pagina:'qhse-wpi.html' });
+    }
+
     return items;
   }
 

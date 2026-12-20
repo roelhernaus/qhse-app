@@ -149,10 +149,12 @@
     await render();
   }
 
-  let hoofdScherm = 'formulieren'; // 'formulieren' | 'bezoeken'
+  let hoofdScherm = 'formulieren'; // 'formulieren' | 'bezoeken' | 'vca'
+  let vcaJaar = new Date().getFullYear();
 
   async function render(){
     const inhoud = document.getElementById('inhoud');
+    if(hoofdScherm === 'vca'){ inhoud.innerHTML = await renderVca(); return; }
     if(hoofdScherm === 'bezoeken'){
       if(scherm === 'bezoekDetail') inhoud.innerHTML = await renderBezoekDetail();
       else if(scherm === 'pdfExport') inhoud.innerHTML = await renderPdfExport();
@@ -201,12 +203,62 @@
     `;
   }
 
+
+  // ---- VCA 7.1: per locatie per maand minstens één inspectie ----
+  const MAAND_KORT = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+  function escV(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+  async function kiesVcaJaar(j){ vcaJaar = Number(j); await render(); }
+
+  async function renderVca(){
+    const nu = new Date(), huidigJaar = nu.getFullYear(), huidigeMaand = nu.getMonth() + 1;
+    const { data, error } = await supabaseClient.rpc('wpi_maandoverzicht', { p_jaar: vcaJaar });
+    const jaren = [huidigJaar, huidigJaar - 1, huidigJaar - 2];
+    const kop = `${renderHoofdTabs()}
+      <div class="row" style="margin-bottom:12px">
+        <span class="meta">Werkplekinspecties en MBB per locatie of project, per maand. Een maand zonder inspectie is rood.</span>
+        <div style="display:flex; gap:8px; align-items:center">
+          <select style="width:auto" onchange="kiesVcaJaar(this.value)">${jaren.map(j => `<option value="${j}" ${j === vcaJaar ? 'selected' : ''}>${j}</option>`).join('')}</select>
+          <button class="ghost" onclick="window.print()">Afdrukken</button>
+        </div>
+      </div>`;
+    if(error) return kop + '<div class="fout">Kon het overzicht niet laden: ' + escV(error.message) + '</div>';
+    const perLocatie = new Map();
+    for(const r of (data || [])){
+      if(!perLocatie.has(r.locatie_id)) perLocatie.set(r.locatie_id, { naam: r.locatie_naam, verantwoordelijken: r.verantwoordelijken, maanden: {} });
+      perLocatie.get(r.locatie_id).maanden[r.maand] = r;
+    }
+    if(!perLocatie.size) return kop + '<div class="meta">Nog geen locaties met een verantwoordelijke of een inspectie in ' + vcaJaar + '.</div>';
+    const cel = (r, m) => {
+      const toekomst = vcaJaar > huidigJaar || (vcaJaar === huidigJaar && m > huidigeMaand);
+      const lopend = vcaJaar === huidigJaar && m === huidigeMaand;
+      const n = r ? r.aantal : 0;
+      let stijl = 'background:var(--green-dim); color:var(--green);';
+      if(n === 0) stijl = toekomst ? 'background:#f3f2ef; color:#b8b5ae;' : lopend ? 'background:var(--amber-dim); color:var(--amber);' : 'background:var(--red-dim); color:var(--red);';
+      const titel = n > 0 ? 'Uitgevoerd door: ' + (r.uitvoerders || '—') + (r.opdrachtgevers ? ' · in opdracht van: ' + r.opdrachtgevers : '') : '';
+      return `<td title="${escV(titel)}" style="${stijl} text-align:center; font-weight:600; padding:5px 0; border:2px solid #fff; border-radius:6px; font-size:12px">${toekomst ? '' : n}</td>`;
+    };
+    const rijen = [...perLocatie.values()].map(l => `
+      <tr>
+        <td style="padding:4px 10px 4px 0; font-size:12.5px; white-space:nowrap"><b>${escV(l.naam)}</b>${l.verantwoordelijken ? `<div class="meta" style="font-size:11px">${escV(l.verantwoordelijken)}</div>` : ''}</td>
+        ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m => cel(l.maanden[m], m)).join('')}
+      </tr>`).join('');
+    return kop + `
+      <div class="card" style="overflow-x:auto">
+        <table style="border-collapse:separate; border-spacing:0; width:100%">
+          <thead><tr><th></th>${MAAND_KORT.map(m => `<th style="font-size:11px; font-weight:600; color:#8a877f; padding-bottom:4px">${m}</th>`).join('')}</tr></thead>
+          <tbody>${rijen}</tbody>
+        </table>
+      </div>
+      <div class="meta" style="margin-top:8px">Het getal is het aantal afgeronde inspecties in die maand. Beweeg over een maand om te zien wie de inspectie deed en in opdracht van wie.</div>`;
+  }
+
   function renderHoofdTabs(){
     return `
       <div class="row" style="margin-bottom:14px">
         <div class="tabs">
           <div class="tab ${hoofdScherm==='formulieren'?'actief':''}" onclick="kiesHoofdScherm('formulieren')">Formulieren</div>
           <div class="tab ${hoofdScherm==='bezoeken'?'actief':''}" onclick="kiesHoofdScherm('bezoeken')">Bezoeken</div>
+          <div class="tab ${hoofdScherm==='vca'?'actief':''}" onclick="kiesHoofdScherm('vca')">VCA-overzicht</div>
         </div>
       </div>
     `;

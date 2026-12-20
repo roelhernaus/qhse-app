@@ -123,7 +123,7 @@
     const { data: { user } } = await supabaseClient.auth.getUser();
     if(!user) return;
     const { data: profiel, error } = await supabaseClient
-      .from('profielen').select('id, voornaam, achternaam, rol, organisatie_id').eq('id', user.id).single();
+      .from('profielen').select('id, voornaam, achternaam, rol, organisatie_id, is_leidinggevende').eq('id', user.id).single();
     if(error){ alert('Kon profiel niet laden: ' + error.message); return; }
     huidigProfiel = profiel;
     supabaseClient.from('organisaties').select('accentkleur').eq('id', profiel.organisatie_id).single()
@@ -141,6 +141,7 @@
     else if(scherm === 'kiezen') inhoud.innerHTML = await renderKiezen();
     else if(scherm === 'locatieKiezen') inhoud.innerHTML = renderLocatieKiezen();
     else if(scherm === 'invullen') inhoud.innerHTML = renderInvullen();
+    else if(scherm === 'opdrachtGeven'){ inhoud.innerHTML = renderOpdrachtGeven(); await vulOpdrachtFormulier(); }
   }
 
   async function renderLijst(){
@@ -149,6 +150,7 @@
       .eq('uitvoerder_id', huidigProfiel.id).eq('wpi_formulieren.soort', 'wpi').eq('verborgen_voor_uitvoerder', false)
       .order('aangemaakt_op', { ascending:false });
     if(error) return '<div class="fout">Kon bezoeken niet laden: ' + error.message + '</div>';
+    const opdrachtBlok = await renderOpdrachten();
     const rows = (bezoeken||[]).map(b => `
       <div class="card ${!b.afgerond ? 'klikbaar' : ''}" ${!b.afgerond ? `onclick="startBezoek('${b.formulier_id}')"` : ''}>
         <div class="row">
@@ -163,10 +165,121 @@
     return `
       <div class="row" style="margin-bottom:16px">
         <span class="meta">${(bezoeken||[]).filter(b=>b.afgerond).length} afgeronde bezoeken</span>
-        <button class="primary" onclick="scherm='kiezen'; render();">+ Nieuw bezoek starten</button>
+        <div style="display:flex; gap:8px">
+          ${huidigProfiel.is_leidinggevende ? `<button class="ghost" onclick="scherm='opdrachtGeven'; render();">Opdracht geven</button>` : ''}
+          <button class="primary" onclick="scherm='kiezen'; render();">+ Nieuw bezoek starten</button>
+        </div>
       </div>
+      ${opdrachtBlok}
       ${rows}
     `;
+  }
+
+
+  // ---- Inspectieopdrachten (VCA 7.1: een leidinggevende mag een inspectie laten uitvoeren door iemand onder hem) ----
+  function escH(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+  function datumNl(d){ return d ? new Date(d + 'T00:00:00').toLocaleDateString('nl-NL') : '—'; }
+  function isTeLaat(o){ return (o.status === 'open' || o.status === 'gestart') && o.deadline < new Date().toISOString().slice(0, 10); }
+  const STATUS_TEKST = { open:'Open', gestart:'Onderweg', teruggestuurd:'Teruggestuurd', uitgevoerd:'Uitgevoerd', geannuleerd:'Geannuleerd' };
+
+  async function renderOpdrachten(){
+    const { data, error } = await supabaseClient.rpc('wpi_opdrachten_overzicht');
+    if(error) return '';   // module nog niet geïnstalleerd: scherm werkt gewoon zonder
+    const lijst = data || [];
+    const kaart = (o, knoppen, wie) => `
+      <div class="card">
+        <div class="row">
+          <span><b>${escH(o.formulier_naam)}</b> · ${escH(o.locatie_naam)}</span>
+          <span class="tag" style="${isTeLaat(o) ? 'background:var(--red-dim); color:var(--red);' : ''}">${isTeLaat(o) ? 'Te laat' : STATUS_TEKST[o.status]}</span>
+        </div>
+        <div class="meta" style="margin-top:6px">${wie} · uiterlijk ${datumNl(o.deadline)}</div>
+        ${o.toelichting ? `<div style="font-size:13px; margin-top:6px">${escH(o.toelichting)}</div>` : ''}
+        ${o.status === 'teruggestuurd' && o.reden_terug ? `<div style="font-size:13px; margin-top:6px; color:var(--red)">Teruggestuurd: ${escH(o.reden_terug)}</div>` : ''}
+        ${knoppen ? `<div style="margin-top:10px; display:flex; gap:8px">${knoppen}</div>` : ''}
+      </div>`;
+    const voorMij = lijst.filter(o => o.rol === 'voor_mij');
+    const doorMij = lijst.filter(o => o.rol === 'door_mij');
+    const team = lijst.filter(o => o.rol === 'team');
+    let h = '';
+    if(voorMij.length){
+      h += `<div class="eyebrow" style="margin-top:0">Opdrachten voor jou (${voorMij.length})</div>` + voorMij.map(o => kaart(o,
+        `<button class="primary" onclick="startOpdracht('${o.id}')">${o.status === 'gestart' ? 'Verder gaan' : 'Starten'}</button>` +
+        (o.status === 'open' ? `<button class="ghost" onclick="stuurOpdrachtTerug('${o.id}')">Terugsturen</button>` : ''),
+        'Van ' + escH(o.opdrachtgever))).join('');
+    }
+    if(doorMij.length){
+      h += `<div class="eyebrow" style="margin-top:18px">Door jou gegeven</div>` + doorMij.map(o => kaart(o,
+        (o.status === 'open' || o.status === 'teruggestuurd') ? `<button class="ghost" onclick="annuleerOpdracht('${o.id}')">Annuleren</button>` : '',
+        'Aan ' + escH(o.uitvoerder))).join('');
+    }
+    if(team.length){
+      h += `<div class="eyebrow" style="margin-top:18px">Opdrachten aan jouw team</div>` + team.map(o => kaart(o, '',
+        escH(o.uitvoerder) + ' · van ' + escH(o.opdrachtgever))).join('');
+    }
+    return h ? `<div style="margin-bottom:18px">${h}</div><div class="eyebrow" style="margin-top:0">Jouw bezoeken</div>` : '';
+  }
+
+  async function startOpdracht(id){
+    const { data: bezoekId, error } = await supabaseClient.rpc('wpi_opdracht_start', { p_id: id });
+    if(error){ alert('Starten mislukt: ' + error.message); await render(); return; }
+    const { data: bezoek, error: e2 } = await supabaseClient.from('wpi_bezoeken').select('*').eq('id', bezoekId).single();
+    if(e2){ alert('Bezoek laden mislukt: ' + e2.message); return; }
+    await openBezoekVoorInvullen(bezoek, bezoek.formulier_id);
+  }
+
+  async function stuurOpdrachtTerug(id){
+    const reden = prompt('Waarom kun je deze inspectie niet uitvoeren? (korte reden, gaat terug naar de opdrachtgever)');
+    if(reden === null) return;
+    const { error } = await supabaseClient.rpc('wpi_opdracht_terugsturen', { p_id: id, p_reden: reden });
+    if(error){ alert('Terugsturen mislukt: ' + error.message); return; }
+    await render();
+  }
+
+  async function annuleerOpdracht(id){
+    if(!confirm('Deze opdracht annuleren?')) return;
+    const { error } = await supabaseClient.rpc('wpi_opdracht_annuleren', { p_id: id });
+    if(error){ alert('Annuleren mislukt: ' + error.message); return; }
+    await render();
+  }
+
+  function renderOpdrachtGeven(){
+    const over14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const vandaag = new Date().toISOString().slice(0, 10);
+    return `
+      <button class="ghost" style="margin-bottom:14px" onclick="scherm='lijst'; render();">← Terug</button>
+      <div class="card">
+        <div class="eyebrow" style="margin-top:0">Inspectie als opdracht geven</div>
+        <div class="meta" style="margin-bottom:10px">Je kunt een werkplekinspectie laten uitvoeren door iemand die onder je valt. De verantwoordelijkheid blijft bij jou: de inspectie telt ook voor jou mee zodra hij is uitgevoerd.</div>
+        <label>Formulier</label><select id="ogFormulier"></select>
+        <label style="margin-top:8px">Locatie of project</label><select id="ogLocatie"></select>
+        <label style="margin-top:8px">Uitvoerder</label><select id="ogAan"></select>
+        <label style="margin-top:8px">Uiterlijk uitvoeren op</label><input type="date" id="ogDeadline" value="${over14}" min="${vandaag}">
+        <label style="margin-top:8px">Toelichting (optioneel)</label><textarea id="ogToelichting" rows="3" maxlength="500" placeholder="Bijv. let extra op de steigers"></textarea>
+        <div class="fout verborgen" id="ogFout" style="margin-top:8px"></div>
+        <button class="primary" style="margin-top:14px; width:100%" onclick="geefOpdracht()">Opdracht geven</button>
+      </div>`;
+  }
+
+  async function vulOpdrachtFormulier(){
+    const [{ data: formulieren }, { data: locaties }, { data: mensen, error }] = await Promise.all([
+      supabaseClient.from('wpi_formulieren').select('id, naam').eq('actief', true).eq('soort', 'wpi').order('naam'),
+      supabaseClient.from('locaties').select('id, naam').eq('organisatie_id', huidigProfiel.organisatie_id).order('naam'),
+      supabaseClient.rpc('wpi_opdracht_ontvangers')
+    ]);
+    const opt = (lijst, leeg) => '<option value="">' + leeg + '</option>' + (lijst||[]).map(x => `<option value="${escH(x.id)}">${escH(x.naam)}${x.functie ? ' — ' + escH(x.functie) : ''}</option>`).join('');
+    document.getElementById('ogFormulier').innerHTML = opt(formulieren, 'Kies een formulier');
+    document.getElementById('ogLocatie').innerHTML = opt(locaties, 'Kies een locatie of project');
+    document.getElementById('ogAan').innerHTML = opt(mensen, error ? 'Geen toegang' : (mensen && mensen.length ? 'Kies een persoon' : 'Er vallen geen mensen onder je'));
+  }
+
+  async function geefOpdracht(){
+    const fout = document.getElementById('ogFout'); fout.classList.add('verborgen');
+    const p_formulier = document.getElementById('ogFormulier').value, p_locatie = document.getElementById('ogLocatie').value, p_aan = document.getElementById('ogAan').value;
+    const p_deadline = document.getElementById('ogDeadline').value, p_toelichting = document.getElementById('ogToelichting').value;
+    if(!p_formulier || !p_locatie || !p_aan || !p_deadline){ fout.textContent = 'Vul formulier, locatie, uitvoerder en datum in.'; fout.classList.remove('verborgen'); return; }
+    const { error } = await supabaseClient.rpc('wpi_opdracht_geven', { p_formulier, p_locatie, p_aan, p_deadline, p_toelichting });
+    if(error){ fout.textContent = error.message; fout.classList.remove('verborgen'); return; }
+    scherm = 'lijst'; await render();
   }
 
   async function renderKiezen(){
