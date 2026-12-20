@@ -179,7 +179,11 @@
       <option value="dagelijks">Eén dagelijks overzicht</option>
     </select>
     <div class="eyebrow" style="margin-top:18px">Wachtrij (laatste 20)</div>
-    <div class="meta" style="margin-bottom:8px">Dit is wat er verstuurd wordt of zou worden. Het verzenden zelf wordt binnenkort ingeschakeld.</div>
+    <div class="meta" style="margin-bottom:8px">Dit is wat er verstuurd wordt of zou worden.</div>
+    <div id="mailTestBlok" style="margin-bottom:10px">
+      <button class="ghost" id="mailTestKnop" onclick="stuurTestmail()">Testmail naar mezelf sturen</button>
+      <span class="meta" id="mailTestUitslag" style="margin-left:8px"></span>
+    </div>
     <div id="mailWachtrij"></div>
     <div class="fout verborgen" id="mailFout" style="margin-top:12px"></div>
   </div>
@@ -481,9 +485,9 @@
   // ---- E-mailmeldingen (fase 1: instellen en de wachtrij bekijken; verzenden volgt) ----
   const MAIL_MATRIX = [
     { g:'inspectieopdracht', titel:'Nieuwe inspectieopdracht', klaar:true, o:[['uitvoerder','De uitvoerder']] },
-    { g:'actie', titel:'Nieuwe actie voor iemand', klaar:false, o:[['actiehouder','De persoon die de actie krijgt']] },
-    { g:'incident', titel:'Incident of onveilige situatie op een project', klaar:false, o:[['verantwoordelijke','Projectverantwoordelijke'],['melder','Melder (nooit bij een anonieme melding)'],['qhse','QHSE']] },
-    { g:'incident_ernstig', titel:'Ernstig incident', klaar:false, o:[['verantwoordelijke','Projectverantwoordelijke'],['melder','Melder (nooit bij een anonieme melding)'],['qhse','QHSE'],['lijn_omhoog','Alle leidinggevenden in de lijn omhoog']] }
+    { g:'actie', titel:'Nieuwe actie voor iemand', klaar:true, o:[['actiehouder','De persoon die de actie krijgt']] },
+    { g:'incident', titel:'Incident of onveilige situatie op een project', klaar:true, o:[['verantwoordelijke','Projectverantwoordelijke'],['melder','Melder (nooit bij een anonieme melding)'],['qhse','QHSE']] },
+    { g:'incident_ernstig', titel:'Ernstig incident', klaar:true, o:[['verantwoordelijke','Projectverantwoordelijke'],['melder','Melder (nooit bij een anonieme melding)'],['qhse','QHSE'],['lijn_omhoog','Alle leidinggevenden in de lijn omhoog']] }
   ];
   const MAIL_ROUTE_TEKST = { eigen:'Verzending: via jullie eigen mailserver.', platform:'Verzending: via AppVoorVeiligheid.' };
   const mailAan = {};
@@ -495,6 +499,7 @@
     document.getElementById('mailKaart').style.display = aan ? '' : 'none';
     if(!aan) return;
     document.getElementById('mailRouteTekst').textContent = MAIL_ROUTE_TEKST[org.mail_route] || '';
+    document.getElementById('mailTestBlok').style.display = org.mail_route === 'platform' ? '' : 'none';
     const [{ data: matrix }, { data: inst }] = await Promise.all([
       supabaseClient.from('mail_matrix').select('gebeurtenis, ontvanger, aan').eq('organisatie_id', org.id),
       supabaseClient.from('mail_instellingen').select('*').eq('organisatie_id', org.id).maybeSingle()
@@ -510,6 +515,28 @@
             <input type="checkbox" style="width:auto" id="mm-${m.g}-${ont}" ${mailAan[m.g + '|' + ont] ? 'checked' : ''} onchange="wijzigMail('${m.g}','${ont}')"> ${escM(naam)}
           </label>`).join('')}
       </div>`).join('');
+    await laadMailWachtrij();
+  }
+
+  async function stuurTestmail(){
+    const knop = document.getElementById('mailTestKnop'), uitslag = document.getElementById('mailTestUitslag');
+    knop.disabled = true; uitslag.textContent = 'Bezig…';
+    try{
+      const { data: id, error } = await supabaseClient.rpc('mail_test_plaatsen');
+      if(error) throw new Error(error.message);
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const antwoord = await fetch(SUPABASE_URL + '/functions/v1/mail-verzenden', {
+        method: 'POST', headers: { 'Authorization': 'Bearer ' + session.access_token, 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}'
+      });
+      const body = await antwoord.json().catch(() => ({}));
+      if(!antwoord.ok) throw new Error(body.fout || ('De verzendfunctie gaf status ' + antwoord.status));
+      const { data: rij } = await supabaseClient.from('mail_wachtrij').select('status, fout').eq('id', id).maybeSingle();
+      uitslag.textContent = rij && rij.status === 'verzonden' ? 'Verzonden. Controleer je mailbox (ook de spam).'
+        : 'Nog niet verzonden' + (rij && rij.fout ? ': ' + rij.fout : '. Het wordt automatisch opnieuw geprobeerd.');
+    }catch(e){
+      uitslag.textContent = 'Mislukt: ' + e.message;
+    }
+    knop.disabled = false;
     await laadMailWachtrij();
   }
 
@@ -534,14 +561,14 @@
 
   async function laadMailWachtrij(){
     const { data, error } = await supabaseClient.from('mail_wachtrij')
-      .select('aangemaakt_op, onderwerp, status, ontvanger:profielen!ontvanger_id(voornaam, achternaam)')
+      .select('aangemaakt_op, onderwerp, status, fout, ontvanger:profielen!ontvanger_id(voornaam, achternaam)')
       .eq('organisatie_id', huidigeOrganisatie.id).order('aangemaakt_op', { ascending:false }).limit(20);
     const el = document.getElementById('mailWachtrij');
     if(error){ el.innerHTML = '<div class="meta">Kon de wachtrij niet laden.</div>'; return; }
     el.innerHTML = (data || []).map(r => `
       <div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid var(--border); font-size:12.5px">
         <span>${escM(r.onderwerp)} → ${r.ontvanger ? escM(r.ontvanger.voornaam + ' ' + r.ontvanger.achternaam) : '—'}</span>
-        <span class="meta">${new Date(r.aangemaakt_op).toLocaleString('nl-NL')} · ${escM(r.status)}</span>
+        <span class="meta">${new Date(r.aangemaakt_op).toLocaleString('nl-NL')} · ${escM(r.status)}${r.fout ? ' · ' + escM(r.fout) : ''}</span>
       </div>`).join('') || '<div class="meta">Nog niets in de wachtrij.</div>';
   }
 
