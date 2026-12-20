@@ -190,8 +190,8 @@
       <option value="direct">Direct een mail per actie</option>
       <option value="dagelijks">Eén dagelijks overzicht</option>
     </select>
-    <div class="eyebrow" style="margin-top:18px">Wachtrij (laatste 20)</div>
-    <div class="meta" style="margin-bottom:8px">Dit is wat er verstuurd wordt of zou worden.</div>
+    <div class="eyebrow" style="margin-top:18px">Laatst verstuurd</div>
+    <div class="meta" style="margin-bottom:8px">De laatste 5 berichten. <a href="qhse-beheer-maillog.html" style="color:var(--accent); font-weight:600">Alle berichten bekijken, met filters →</a></div>
     <div id="mailTestBlok" style="margin-bottom:10px">
       <button class="ghost" id="mailTestKnop" onclick="stuurTestmail()">Testmail naar mezelf sturen</button>
       <span class="meta" id="mailTestUitslag" style="margin-left:8px"></span>
@@ -614,14 +614,14 @@
   async function laadMailWachtrij(){
     const { data, error } = await supabaseClient.from('mail_wachtrij')
       .select('aangemaakt_op, onderwerp, status, fout, ontvanger:profielen!ontvanger_id(voornaam, achternaam)')
-      .eq('organisatie_id', huidigeOrganisatie.id).order('aangemaakt_op', { ascending:false }).limit(20);
+      .eq('organisatie_id', huidigeOrganisatie.id).order('aangemaakt_op', { ascending:false }).limit(5);
     const el = document.getElementById('mailWachtrij');
     if(error){ el.innerHTML = '<div class="meta">Kon de wachtrij niet laden.</div>'; return; }
     el.innerHTML = (data || []).map(r => `
       <div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid var(--border); font-size:12.5px">
         <span>${escM(r.onderwerp)} → ${r.ontvanger ? escM(r.ontvanger.voornaam + ' ' + r.ontvanger.achternaam) : '—'}</span>
         <span class="meta">${new Date(r.aangemaakt_op).toLocaleString('nl-NL')} · ${escM(r.status)}${r.fout ? ' · ' + escM(r.fout) : ''}</span>
-      </div>`).join('') || '<div class="meta">Nog niets in de wachtrij.</div>';
+      </div>`).join('') || '<div class="meta">Er zijn nog geen e-mails verstuurd.</div>';
   }
 
   async function opslaanDeltaP(){
