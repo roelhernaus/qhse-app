@@ -48,6 +48,18 @@
     width:220px; flex-shrink:0; background:#1c1d1b; color:#fff; height:100vh; height:100dvh; overflow-y:auto;
     display:flex; flex-direction:column; padding:0;
   }
+  /* Inklapbaar menu (alleen op pc/tablet; op de telefoon is er de onderbalk) */
+  #rail{ transition:width .15s ease; }
+  #rail.smal{ width:64px; overflow-x:hidden; }
+  #rail.smal .rail-header{ padding:18px 0; display:flex; justify-content:center; }
+  #rail.smal .rail-header .merk .naam, #rail.smal .rail-groep, #rail.smal .rail-item .module-status{ display:none; }
+  #rail.smal .rail-item{ font-size:0; gap:0; justify-content:center; padding:12px 0; position:relative; }
+  #rail.smal .rail-item svg{ width:20px; height:20px; }
+  #rail.smal .rail-item .badge{ position:absolute; top:7px; right:13px; margin:0 !important; font-size:0; padding:0; min-width:0; width:9px; height:9px; border-radius:50%; }
+  #rail.smal .rail-item .badge:nth-of-type(n+2){ display:none; }
+  .rail-knop{ background:transparent; border:1px solid var(--border); color:var(--text-secondary); width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; flex-shrink:0; }
+  .rail-knop:hover{ background:var(--bg); color:var(--text-primary); }
+  .rail-knop svg{ width:17px; height:17px; }
   .rail-header{ padding:18px; border-bottom:1px solid rgba(255,255,255,0.08); }
   .rail-header .merk{ display:flex; align-items:center; gap:10px; }
   .rail-header .merk .logo{ width:32px; height:32px; border-radius:8px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-family:'Oswald',sans-serif; font-weight:700; font-size:12px; flex-shrink:0; }
@@ -149,6 +161,7 @@
 
   @media (max-width: 760px){
     #rail{ display:none; }
+    .rail-knop{ display:none; }
     #frameGebied{ padding-bottom:calc(110px + env(safe-area-inset-bottom)); }
     /* de pagina eindigt boven de onderbalk, niet erachter */
     #frameGebied iframe{ bottom:calc(56px + env(safe-area-inset-bottom)); height:auto; }
@@ -231,6 +244,7 @@
 
   <div id="hoofdgebied">
     <div id="topbar">
+      <button type="button" class="rail-knop" id="railKnop" onclick="wisselRail()" title="Menu in- of uitklappen" aria-label="Menu in- of uitklappen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <div class="whoami">
         <div class="avatar" id="avatarInitialen">—</div>
         <div>
@@ -405,6 +419,23 @@
     return !m.moduleKey || !uitgeschakeldeModules.includes(m.moduleKey);
   }
 
+  // Menu links in- of uitklappen; de keuze onthoudt deze browser.
+  function zetRailTitels(){
+    document.querySelectorAll('#rail .rail-item').forEach(i => {
+      const tekst = Array.from(i.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+      if(tekst) i.title = tekst;
+    });
+  }
+  function pasRailToe(){
+    let smal = false;
+    try{ smal = localStorage.getItem('avv_rail_smal') === '1'; }catch(e){}
+    document.getElementById('rail').classList.toggle('smal', smal);
+  }
+  function wisselRail(){
+    const nu = !document.getElementById('rail').classList.contains('smal');
+    try{ localStorage.setItem('avv_rail_smal', nu ? '1' : '0'); }catch(e){}
+    pasRailToe();
+  }
   function bouwRail(){
     const toegestaneBackend = MODULES_BACKEND.filter(m => m.rollen.includes(huidigProfielRol) && !m.verborgenInDashboard && deltaPZichtbaar(m));
     const zichtbareFrontend = MODULES_FRONTEND.filter(isModuleZichtbaar);
@@ -723,6 +754,8 @@
     document.getElementById('appShell').classList.add('actief');
 
     bouwRail();
+    zetRailTitels();
+    pasRailToe();
 
     const heeftBeheerToegang = MODULES_BACKEND.some(m => m.rollen.includes(profiel.rol));
     if(heeftBeheerToegang){
