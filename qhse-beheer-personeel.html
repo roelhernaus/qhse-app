@@ -264,8 +264,12 @@
           ${(vestigingenLijst||[]).map(v => `<option value="${v.id}" ${p.vestiging_id===v.id?'selected':''}>${v.naam}</option>`).join('')}
         </select>
         <label style="display:flex; align-items:center; gap:8px; margin-top:14px">
-          <input type="checkbox" id="bewIsLeidinggevende" style="width:auto" ${p.is_leidinggevende?'checked':''}> Is leidinggevende
+          <input type="checkbox" id="bewIsLeidinggevende" style="width:auto" ${p.is_leidinggevende?'checked':''} ${p.is_manager?'disabled':''}> Is leidinggevende
         </label>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:10px">
+          <input type="checkbox" id="bewIsManager" style="width:auto" data-orig="${p.is_manager?'1':'0'}" ${p.is_manager?'checked':''} onchange="wijzigManager()"> Is manager
+        </label>
+        <div class="meta" style="margin-top:4px">Een manager is altijd ook leidinggevende. Als je "Is manager" aanvinkt, gaat "Is leidinggevende" automatisch aan.</div>
         <label>Leidinggevende van deze persoon</label>
         <select id="bewLeidinggevendeId">
           <option value="">— geen leidinggevende —</option>
@@ -318,13 +322,22 @@
     await render();
   }
 
+  function wijzigManager(){
+    const m = document.getElementById('bewIsManager').checked;
+    const l = document.getElementById('bewIsLeidinggevende');
+    if(m){ l.checked = true; l.disabled = true; }
+    else { l.disabled = false; }
+  }
+
   async function opslaan(id){
     const voornaam = document.getElementById('bewVoornaam').value.trim();
     const achternaam = document.getElementById('bewAchternaam').value.trim();
     const personeelsnummer = document.getElementById('bewPersoneelsnr').value.trim() || null;
     const functie = document.getElementById('bewFunctie').value.trim() || null;
     const vestiging_id = document.getElementById('bewVestiging').value || null;
-    const is_leidinggevende = document.getElementById('bewIsLeidinggevende').checked;
+    const managerEl = document.getElementById('bewIsManager');
+    const is_manager = managerEl.checked;
+    const is_leidinggevende = is_manager || document.getElementById('bewIsLeidinggevende').checked;
     const leidinggevende_id = document.getElementById('bewLeidinggevendeId').value || null;
     const rol = document.getElementById('bewRol').value;
     const in_dienst = document.getElementById('bewInDienst').checked;
@@ -359,7 +372,7 @@
     }
 
     const { error } = await supabaseClient.from('profielen')
-      .update({ voornaam, achternaam, personeelsnummer, functie, vestiging_id, is_leidinggevende, leidinggevende_id, rol, in_dienst, datum_in_dienst, datum_uit_dienst, wpi_streefaantal_override, mbb_streefaantal_override }).eq('id', id);
+      .update({ ...(managerEl.dataset.orig !== (is_manager ? '1' : '0') ? { is_manager } : {}), voornaam, achternaam, personeelsnummer, functie, vestiging_id, is_leidinggevende, leidinggevende_id, rol, in_dienst, datum_in_dienst, datum_uit_dienst, wpi_streefaantal_override, mbb_streefaantal_override }).eq('id', id);
     if(error){
       if(error.message.includes('profielen_personeelsnummer_uniek')){
         foutEl.textContent = `Personeelsnummer "${personeelsnummer}" is al in gebruik door iemand anders binnen deze organisatie. Kies een ander nummer.`;
