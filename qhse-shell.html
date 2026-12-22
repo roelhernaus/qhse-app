@@ -164,7 +164,7 @@
     .rail-knop{ display:none; }
     #frameGebied{ padding-bottom:calc(110px + env(safe-area-inset-bottom)); }
     /* de pagina eindigt boven de onderbalk, niet erachter */
-    #frameGebied iframe{ bottom:calc(56px + env(safe-area-inset-bottom)); height:auto; }
+    #frameGebied iframe{ height:calc(100% - 56px - env(safe-area-inset-bottom)); }
     #topbar{ flex-wrap:wrap; row-gap:10px; }
     .omgeving-toggle{ order:3; width:100%; margin:0 !important; }
     .omgeving-toggle button{ flex:1; }
