@@ -584,7 +584,7 @@
       return `<div class="deelnemer-rij">
         <span>${esc(naam)} ${label}</span>
         <span style="margin-left:auto; display:flex; gap:6px">
-          ${mag && d.bron === 'extern_code' ? `<button class="ghost" style="padding:4px 9px" onclick="bekijkHandtekening('${d.id}')">✍ Handtekening</button>` : ''}
+          ${d.bron === 'extern_code' && d.getekend ? (['admin','kam'].includes(huidigProfiel.rol) ? `<button class="ghost" style="padding:4px 9px" onclick="bekijkHandtekening('${d.id}')">✍ Handtekening</button>` : '<span class="meta">✓ getekend</span>') : ''}
           ${mag && d.bron !== 'giver' ? `<button class="ghost" style="padding:4px 9px" title="Aanmelding verwijderen" onclick="verwijderAanmelding('${d.id}')">×</button>` : ''}
         </span>
       </div>`;
@@ -593,7 +593,7 @@
 
   async function haalDeelnemers(id){
     const { data } = await supabaseClient.from('toolbox_deelnemers')
-      .select('id, profiel_id, naam, bron, aangemeld_op, profielen(voornaam, achternaam)').eq('sessie_id', id).order('aangemeld_op');
+      .select('id, profiel_id, naam, bron, getekend, aangemeld_op, profielen(voornaam, achternaam)').eq('sessie_id', id).order('aangemeld_op');
     return data || [];
   }
 
@@ -682,7 +682,7 @@
 
   async function bekijkHandtekening(id){
     const { data, error } = await supabaseClient.rpc('toolbox_handtekening_ophalen', { p_deelnemer: id });
-    const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor de gever en beheer. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
+    const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor admin en KAM. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
     const plek = o.querySelector('#sigPlek');
     if(error || !data){
       plek.innerHTML = '<div class="meta">Er is geen handtekening bewaard: die was niet nodig bij deze toolbox, of is na 2 jaar verwijderd.</div>';

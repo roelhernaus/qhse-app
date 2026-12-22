@@ -126,7 +126,7 @@
   }
   async function bekijkHandtekening(id){
     const { data, error } = await supabaseClient.rpc('toolbox_handtekening_ophalen', { p_deelnemer: id });
-    const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor de gever en beheer. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
+    const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor admin en KAM. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
     const plek = o.querySelector('#sigPlek');
     if(error || !data){ plek.innerHTML = '<div class="meta">Er is geen handtekening bewaard: die was niet nodig bij deze toolbox, of is na 2 jaar verwijderd.</div>'; }
     else {
@@ -527,7 +527,7 @@
       const label = d.profiel_id ? (d.bron === 'code' ? '<span class="meta">(via code)</span>' : '') : '<span class="meta">(extern)</span>';
       return `<div class="row" style="padding:7px 0; border-bottom:1px solid var(--border); font-size:13px">
         <span>${esc(naam)} ${label}</span>
-        ${d.bron === 'extern_code' ? `<button class="ghost" style="padding:4px 9px" onclick="bekijkHandtekening('${d.id}')">✍ Handtekening</button>` : ''}
+        ${d.bron === 'extern_code' && d.getekend ? `<button class="ghost" style="padding:4px 9px" onclick="bekijkHandtekening('${d.id}')">✍ Handtekening</button>` : ''}
       </div>`;
     }).join('');
     const { data: bestaandeControles } = await supabaseClient.from('toolbox_controles').select('*').eq('sessie_id', actieveSessieId).order('aangemaakt_op', { ascending:false });
