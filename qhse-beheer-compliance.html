@@ -298,7 +298,22 @@
     return { percentage: totaalNoemer ? Math.round((totaalTeller/totaalNoemer)*100) : 0, teller: Math.round(totaalTeller), noemer: Math.round(totaalNoemer), detail };
   }
 
+  // Alle toolboxen van dit boekjaar (ook Blanco, niet-verplichte en externen), los van de verplicht-berekening.
+  async function toolboxTotalen(){
+    const { data: org } = await supabaseClient.from('organisaties').select('*').eq('id', huidigProfiel.organisatie_id).single();
+    const start = boekjaarStartDatum(new Date(), (org && org.boekjaar_start_maand) ?? 1, (org && org.boekjaar_start_dag) ?? 1);
+    const vanaf = `${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`;
+    const { count: sessies, error: e1 } = await supabaseClient.from('toolbox_sessies').select('id', { count:'exact', head:true }).gte('datum', vanaf);
+    const { count: deelnames, error: e2 } = await supabaseClient.from('toolbox_deelnemers')
+      .select('id, toolbox_sessies!inner(datum)', { count:'exact', head:true }).gte('toolbox_sessies.datum', vanaf);
+    if(e1 || e2) console.error('Toolbox-totalen laden mislukt:', (e1||e2).message);
+    return { sessies: sessies||0, deelnames: deelnames||0 };
+  }
   async function berekenToolboxen(){
+    const [res, totalen] = await Promise.all([berekenToolboxenVerplicht(), toolboxTotalen()]);
+    return Object.assign(res, { totalen });
+  }
+  async function berekenToolboxenVerplicht(){
     const { data: verplichte } = await supabaseClient.from('toolbox_bibliotheek').select('*').eq('verplicht', true);
     if(!verplichte || !verplichte.length) return { percentage:0, teller:0, noemer:0, detail:[], geenVerplicht:true };
     const perPersoon = {}; // id -> { gedaan: n, verplicht: n }
@@ -550,7 +565,7 @@
     const donuts = [
       { key:'wpi', titel:'WPI', sub:`${wpi.teller}/${wpi.noemer} (streefaantal)`, data:wpi },
       { key:'mbb', titel:'MBB', sub:`${mbb.teller}/${mbb.noemer} (streefaantal)`, data:mbb },
-      { key:'toolboxen', titel:'Toolboxen', sub: toolboxen.geenVerplicht ? 'Geen verplichte toolboxen ingesteld' : `${toolboxen.teller}/${toolboxen.noemer} verplichte deelnames`, data:toolboxen },
+      { key:'toolboxen', titel:'Toolboxen', sub: `${toolboxen.totalen.sessies} gegeven · ${toolboxen.totalen.deelnames} deelnames dit boekjaar` + (toolboxen.geenVerplicht ? '' : ` · ${toolboxen.percentage}% van verplichte (${toolboxen.teller}/${toolboxen.noemer})`), data:toolboxen, svg: meerdeligeDonutSvg([{ aantal: toolboxen.totalen.sessies, kleur:'var(--accent)' }]) },
       { key:'opleidingen', titel:'Opleidingen', sub:`${opleidingen.teller}/${opleidingen.noemer} behaald`, data:opleidingen },
       { key:'keuringen', titel:'Keuringen', sub:`${keuringen.teller}/${keuringen.noemer} arbeidsmiddelen geldig`, data:keuringen },
     ];
@@ -614,7 +629,7 @@
       <div class="donut-grid">
         ${donuts.map(d => `
           <div class="card donut-kaart" style="cursor:pointer" onclick="toonDetail('${d.key}','${d.titel}')">
-            ${donutSvg(d.data.percentage, kleurVoor(d.data.percentage))}
+            ${d.svg || donutSvg(d.data.percentage, kleurVoor(d.data.percentage))}
             <div class="donut-titel">${d.titel}</div>
             <div class="donut-sub">${d.sub}</div>
             <div class="meta" style="margin-top:4px; color:var(--accent)">Bekijk per ${d.key==='keuringen'?'arbeidsmiddel':'persoon'} →</div>
