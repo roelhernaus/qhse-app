@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="thema.js"></script>
+<link rel="icon" type="image/png" href="favicon.png">
+<title>QHSE — Data exporteren</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
+    --accent:#2f6f5e; --amber:#b57a10; --amber-dim:#f6e3bd; --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468; --green-dim:#d3f1e3;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
+  .wrap{ max-width:980px; margin:0 auto; padding:28px 20px 60px; }
+  .eyebrow{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); margin-bottom:4px; }
+  h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
+  .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; }
+  .whoami{ font-size:12.5px; color:var(--text-soft); }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); padding:8px 13px; font-size:13px; font-weight:600; }
+  button:disabled{ opacity:.45; cursor:default; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.ghost{ background:transparent; }
+  input, select{ font-family:'Inter',sans-serif; font-size:13px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-soft,#fafaf9); }
+  label{ display:block; font-size:12px; font-weight:600; margin:0 0 4px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .filters{ display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; }
+  .meta{ font-size:12px; color:var(--text-soft); }
+  .verborgen{ display:none; }
+  .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
+  #login-scherm{ max-width:400px; margin:80px auto; }
+  #login-scherm input{ width:100%; margin-bottom:10px; }
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  th{ text-align:left; font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--text-soft); padding:8px 8px; border-bottom:1px solid var(--border); }
+  td{ padding:9px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  tr:last-child td{ border-bottom:none; }
+  .badge{ display:inline-block; font-size:11px; font-weight:600; padding:2px 9px; border-radius:10px; }
+  .b-verzonden{ background:var(--green-dim); color:var(--green); }
+  .b-wachtend{ background:var(--amber-dim); color:var(--amber); }
+  .b-mislukt{ background:var(--red-dim); color:var(--red); }
+  .paging{ display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:10px; }
+  .tabelwrap{ overflow-x:auto; }
+
+  .cat{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer; }
+  .cat:hover{ border-color:var(--accent); }
+  .cat input{ margin-top:3px; accent-color:var(--accent); }
+  .cat .cat-naam{ font-size:13.5px; font-weight:600; }
+  .cat .cat-uitleg{ font-size:12px; color:var(--text-soft); margin-top:2px; }
+  .cat .cat-aantal{ margin-left:auto; font-size:12px; color:var(--text-soft); white-space:nowrap; padding-left:12px; }
+  .cat.uit{ opacity:.5; cursor:default; }
+  .optie{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; }
+  .optie input{ margin-top:3px; accent-color:var(--accent); }
+  .optie b{ font-size:13px; }
+  .optie.let-op{ border-color:var(--amber); background:var(--amber-dim); }
+  .waarschuwing{ background:var(--amber-dim); color:var(--amber); font-size:12.5px; padding:10px 12px; border-radius:8px; margin-top:10px; }
+  .nooit{ font-size:12.5px; color:var(--text-soft); line-height:1.6; }
+  .nooit li{ margin-bottom:2px; }
+  .twee{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:700px){ .twee{ grid-template-columns:1fr; } }
+  .ok{ background:var(--green-dim); color:var(--green); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
+</style>
+</head>
+<body>
+
+<div id="laad-scherm" style="min-height:100vh; display:flex; align-items:center; justify-content:center;">
+  <div style="font-size:13px; color:var(--text-soft);">Laden…</div>
+</div>
+
+<div id="login-scherm" class="wrap verborgen">
+  <div class="eyebrow">QHSE-systeem</div>
+  <h1 style="margin-bottom:18px">Inloggen</h1>
+  <div class="card">
+    <label>E-mailadres</label>
+    <input type="email" id="loginEmail">
+    <label>Wachtwoord</label>
+    <input type="password" id="loginWachtwoord">
+    <button class="primary" style="width:100%; margin-top:6px" onclick="login()">Inloggen</button>
+    <div class="fout verborgen" id="loginFout"></div>
+  </div>
+</div>
+
+<div id="geen-toegang" class="wrap verborgen">
+  <div class="card">
+    <b>Geen toegang</b>
+    <p class="meta" style="margin-top:8px">Dit scherm is alleen voor Admin, QHSE en HR.</p>
+    <button class="ghost btn-uitloggen-lokaal" style="margin-top:10px" onclick="uitloggen()">Uitloggen</button>
+  </div>
+</div>
+
+<div id="app-scherm" class="wrap verborgen">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">QHSE-systeem — Beheer</div>
+      <h1>Data exporteren</h1>
+      <div class="meta" style="margin-top:4px; max-width:620px">Kies wat je nodig hebt voor je analyse of dashboard. Je krijgt een Excel- of CSV-bestand. Elke export wordt vastgelegd in de audittrail.</div>
+    </div>
+    <div style="text-align:right">
+      <div class="whoami" id="wieBenIk">—</div>
+      <button class="ghost btn-uitloggen-lokaal" style="margin-top:6px" onclick="uitloggen()">Uitloggen</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">1. Wat wil je exporteren?</div>
+    <div id="categorieLijst"></div>
+    <div class="meta" id="rolUitleg" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">2. Periode en onderdeel</div>
+    <div class="twee">
+      <div><label for="datumVan">Van</label><input type="date" id="datumVan" style="width:100%" onchange="wisAantallen()"></div>
+      <div><label for="datumTot">Tot en met</label><input type="date" id="datumTot" style="width:100%" onchange="wisAantallen()"></div>
+    </div>
+    <div style="margin-top:12px">
+      <label for="vestigingKeuze">Vestiging</label>
+      <select id="vestigingKeuze" style="width:100%" onchange="wisAantallen()"><option value="">Alle vestigingen</option></select>
+    </div>
+    <div class="meta" style="margin-top:8px" id="periodeUitleg">De periode geldt voor de datum van de melding, het bezoek, de keuring enzovoort. Lijsten zonder datum (personeel, stoffen, locaties, arbeidsmiddelen) worden niet op periode gefilterd. De vestiging filtert waar dat kan; de uitleg per categorie hierboven zegt waar niet.</div>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">3. Privacy</div>
+    <label class="optie"><input type="checkbox" id="zonderNamen" checked onchange="privacyWijzig()">
+      <div><b>Zonder namen</b><div class="meta">Personen worden vervangen door een nummer, zoals “Persoon 003”. Hetzelfde nummer betekent in dit bestand dezelfde persoon, zodat je tellingen per persoon kunt maken. Elke nieuwe export geeft nieuwe nummers.</div></div></label>
+    <label class="optie"><input type="checkbox" id="metTekst" onchange="privacyWijzig()">
+      <div><b>Inclusief omschrijvingen en notities</b><div class="meta">Vrije tekst, zoals omschrijvingen van meldingen, antwoorden op open vragen en notities bij afhandeling. Hierin kunnen namen of gevoelige details staan.</div></div></label>
+    <div class="waarschuwing verborgen" id="privacyWaarschuwing"></div>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">4. Bestandsformaat</div>
+    <label class="optie" style="margin-bottom:6px"><input type="radio" name="formaat" value="xlsx" checked><div><b>Excel (.xlsx)</b><div class="meta">Eén bestand, met per categorie een tabblad.</div></div></label>
+    <label class="optie"><input type="radio" name="formaat" value="csv"><div><b>CSV</b><div class="meta">Handig voor Power BI en andere dashboards. Bij meerdere categorieën krijg je een zip met één CSV per categorie. Puntkomma-gescheiden, UTF-8.</div></div></label>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">Wat je hier nooit kunt exporteren</div>
+    <ul class="nooit" style="margin:6px 0 0; padding-left:18px">
+      <li>De identiteit van een melder bij anonieme meldingen, en contactgegevens van externe melders.</li>
+      <li>Persoonsscores uit Project Delta P.</li>
+      <li>Foto's, bijlagen en rapporten.</li>
+      <li>Personeelsnummers, e-mailadressen, in- en uitdienstdata, en wachtwoord- en mailinstellingen.</li>
+    </ul>
+    <div class="meta" style="margin-top:10px">Zodra een bestand is gedownload, valt het buiten de beveiliging van de app. Ga er zorgvuldig mee om: bewaar het op een beveiligde plek, deel het niet verder dan nodig is en verwijder het als je het niet meer nodig hebt. Jullie organisatie is zelf verantwoordelijk voor wat er met geëxporteerde data gebeurt.</div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+      <button onclick="bepaalAantallen()" id="btnAantallen">Aantallen tonen</button>
+      <button class="primary" onclick="exporteer()" id="btnExport">Exporteren</button>
+      <span class="meta" id="status"></span>
+    </div>
+    <div class="fout verborgen" id="fout"></div>
+    <div class="ok verborgen" id="klaar"></div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ijxyikkwufmmvpfksarx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
+  let supabaseClient = null;
+  try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  if(window.self !== window.top){
+    const verberg = () => document.querySelectorAll('.btn-uitloggen-lokaal').forEach(b => b.style.display = 'none');
+    if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', verberg); } else { verberg(); }
+  }
+
+  let huidigProfiel = null;
+  const PAGINAGROOTTE = 1000;
+  const MAX_RIJEN = 250000;
+
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+  function fmtDatum(d){ return d ? new Date(d).toLocaleDateString('nl-NL') : ''; }
+  function fmtTijd(d){ return d ? new Date(d).toLocaleString('nl-NL') : ''; }
+  function jaNee(b){ return b ? 'Ja' : 'Nee'; }
+
+  // ---------------------------------------------------------
+  // Categorieën: welke rol, welke filters werken, welke kolommen.
+  // De kolommen zijn vast (whitelist). Alles wat hier niet staat, wordt nooit opgehaald.
+  // ---------------------------------------------------------
+  const CATEGORIEEN = [
+    { sleutel:'meldingen',     naam:'Meldingen en incidenten', uitleg:'Type, status, ernst, classificatie, vestiging en locatie, en wie de actie heeft (anoniem: alleen of iemand is toegewezen).', periode:true, vestiging:true },
+    { sleutel:'acties',        naam:'Acties',                  uitleg:'Acties uit WPI/MBB-bezoeken en logboeken: deadline, afgerond of niet, te laat. Geen vestigingsfilter.', periode:true, vestiging:false },
+    { sleutel:'wpi_bezoeken',  naam:'WPI- en MBB-bezoeken',     uitleg:'Formulier, uitvoerder, vestiging, locatie, afgerond, datum.', periode:true, vestiging:true },
+    { sleutel:'wpi_antwoorden',naam:'WPI/MBB-antwoorden per vraag', uitleg:'Elke ingevulde vraag met antwoord (ja/nee of slecht/matig/goed). Open antwoorden en onderbouwing alleen met omschrijvingen.', periode:true, vestiging:true },
+    { sleutel:'toolboxen',     naam:'Toolbox-sessies',          uitleg:'Toolbox, gever, datum en aantal aanwezigen.', periode:true, vestiging:true },
+    { sleutel:'opleidingen',   naam:'Opleidingspogingen',       uitleg:'Opleiding, medewerker, geslaagd, score, datum.', periode:true, vestiging:true },
+    { sleutel:'keuringen',     naam:'Keuringen en arbeidsmiddelen', uitleg:'Alle keuringen per arbeidsmiddel: datum, resultaat, volgende keuring. Geen vestigingsfilter.', periode:true, vestiging:false },
+    { sleutel:'stoffen',       naam:'Stoffenregister',          uitleg:'Stof, fabrikant, CAS-nummer, H- en P-zinnen. Teksten (PBM, EHBO, enz.) alleen met omschrijvingen. Geen periode of vestigingsfilter.', periode:false, vestiging:false },
+    { sleutel:'logboeken',     naam:'Logboekregels',            uitleg:'Logboek, soort, datum, toegewezen, afgerond. Teksten en aanwezigen alleen met omschrijvingen. Geen vestigingsfilter.', periode:true, vestiging:false },
+    { sleutel:'locaties',      naam:'Locaties en projecten',    uitleg:'Naam, vestiging, regio, aangemaakt. Geen periodefilter.', periode:false, vestiging:true },
+    { sleutel:'personeel',     naam:'Personeel',                uitleg:'Functie, rol, vestiging, regio, leidinggevende of niet, account actief of niet. Geen periodefilter.', periode:false, vestiging:true, alleenRollen:['admin','hr'] }
+  ];
+  const ROL_CATEGORIEEN = {
+    admin: CATEGORIEEN.map(c => c.sleutel),
+    kam:   CATEGORIEEN.map(c => c.sleutel).filter(k => k !== 'personeel'),
+    hr:    ['personeel']
+  };
+  let toegestaan = [];
+  let laatsteAantallen = {};
+
+  // ---------------------------------------------------------
+  // Inloggen / opstarten
+  // ---------------------------------------------------------
+  async function login(){
+    const email = document.getElementById('loginEmail').value.trim();
+    const wachtwoord = document.getElementById('loginWachtwoord').value;
+    const foutEl = document.getElementById('loginFout'); foutEl.classList.add('verborgen');
+    if(!supabaseClient){ foutEl.textContent = 'Supabase niet geladen.'; foutEl.classList.remove('verborgen'); return; }
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password: wachtwoord });
+    if(error){ foutEl.textContent = 'Inloggen mislukt: ' + error.message; foutEl.classList.remove('verborgen'); return; }
+    await initApp();
+  }
+  async function uitloggen(){
+    await supabaseClient.auth.signOut();
+    ['app-scherm','geen-toegang'].forEach(i => document.getElementById(i).classList.add('verborgen'));
+    document.getElementById('login-scherm').classList.remove('verborgen');
+  }
+
+  async function initApp(){
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if(!user) return;
+    const { data: profiel, error } = await supabaseClient.from('profielen').select('id, voornaam, achternaam, rol, organisatie_id').eq('id', user.id).single();
+    if(error){ alert('Kon profiel niet laden: ' + error.message); return; }
+    huidigProfiel = profiel;
+    document.getElementById('laad-scherm').style.display = 'none';
+    document.getElementById('login-scherm').classList.add('verborgen');
+    toegestaan = ROL_CATEGORIEEN[profiel.rol] || [];
+    if(!toegestaan.length){ document.getElementById('geen-toegang').classList.remove('verborgen'); return; }
+    document.getElementById('wieBenIk').textContent = profiel.voornaam + ' ' + profiel.achternaam + ' · ' + profiel.rol;
+    document.getElementById('app-scherm').classList.remove('verborgen');
+    supabaseClient.from('organisaties').select('accentkleur').eq('id', profiel.organisatie_id).single()
+      .then(({ data }) => { if(data && data.accentkleur) document.documentElement.style.setProperty('--accent', data.accentkleur); });
+
+    // standaardperiode: de afgelopen 12 maanden
+    const nu = new Date(), vorigJaar = new Date(Date.now() - 365 * 86400000);
+    document.getElementById('datumTot').value = nu.toISOString().slice(0,10);
+    document.getElementById('datumVan').value = vorigJaar.toISOString().slice(0,10);
+
+    const { data: vest } = await supabaseClient.from('vestigingen').select('id, naam').eq('organisatie_id', profiel.organisatie_id).order('naam');
+    document.getElementById('vestigingKeuze').innerHTML = '<option value="">Alle vestigingen</option>' + (vest||[]).map(v => `<option value="${esc(v.id)}">${esc(v.naam)}</option>`).join('');
+
+    toonCategorieen();
+    privacyWijzig();
+  }
+
+  function toonCategorieen(){
+    document.getElementById('categorieLijst').innerHTML = CATEGORIEEN.map(c => {
+      const mag = toegestaan.includes(c.sleutel);
+      return `<label class="cat ${mag ? '' : 'uit'}">
+        <input type="checkbox" value="${c.sleutel}" ${mag ? '' : 'disabled'} onchange="wisAantallen()">
+        <div><div class="cat-naam">${esc(c.naam)}</div><div class="cat-uitleg">${esc(c.uitleg)}</div></div>
+        <div class="cat-aantal" id="aantal-${c.sleutel}">${mag ? '' : 'niet voor jouw rol'}</div>
+      </label>`;
+    }).join('');
+    const rol = huidigProfiel.rol;
+    document.getElementById('rolUitleg').textContent =
+      rol === 'admin' ? 'Als beheerder kun je alle categorieën exporteren.' :
+      rol === 'kam'   ? 'Als QHSE kun je alle categorieën exporteren, behalve personeel.' :
+                        'Als HR kun je alleen personeel exporteren.';
+  }
+
+  function gekozen(){
+    return [...document.querySelectorAll('#categorieLijst input:checked')].map(i => i.value).filter(k => toegestaan.includes(k));
+  }
+  function wisAantallen(){
+    laatsteAantallen = {};
+    CATEGORIEEN.forEach(c => { const el = document.getElementById('aantal-' + c.sleutel); if(el && toegestaan.includes(c.sleutel)) el.textContent = ''; });
+    document.getElementById('klaar').classList.add('verborgen');
+  }
+  function privacyWijzig(){
+    wisAantallen();
+    const namenAan = !document.getElementById('zonderNamen').checked;
+    const tekstAan = document.getElementById('metTekst').checked;
+    const w = document.getElementById('privacyWaarschuwing');
+    const delen = [];
+    if(namenAan) delen.push('met namen van medewerkers');
+    if(tekstAan) delen.push('met vrije tekst, waarin namen of gevoelige details kunnen staan');
+    if(delen.length){
+      w.textContent = 'Let op: dit bestand wordt ' + delen.join(' en ') + '. Exporteer dit alleen als je het echt nodig hebt, en ga er zorgvuldig mee om. Dit wordt vastgelegd in de audittrail.';
+      w.classList.remove('verborgen');
+    } else { w.classList.add('verborgen'); }
+    document.querySelectorAll('.optie').forEach(o => {
+      const i = o.querySelector('input[type=checkbox]');
+      if(i) o.classList.toggle('let-op', (i.id === 'zonderNamen' && !i.checked) || (i.id === 'metTekst' && i.checked));
+    });
+  }
+
+  // ---------------------------------------------------------
+  // Hulpfuncties: paginering, filters, personen en namen
+  // ---------------------------------------------------------
+  function opties(){
+    return {
+      org: huidigProfiel.organisatie_id,
+      van: document.getElementById('datumVan').value || null,
+      tot: document.getElementById('datumTot').value || null,
+      vestiging: document.getElementById('vestigingKeuze').value || null,
+      zonderNamen: document.getElementById('zonderNamen').checked,
+      metTekst: document.getElementById('metTekst').checked,
+      formaat: document.querySelector('input[name=formaat]:checked').value
+    };
+  }
+  function periodeFilter(q, kolom, o, alsDatum){
+    // alsDatum: kolom is een date (geen tijd) in plaats van timestamptz
+    if(o.van) q = q.gte(kolom, alsDatum ? o.van : o.van + 'T00:00:00');
+    if(o.tot) q = q.lte(kolom, alsDatum ? o.tot : o.tot + 'T23:59:59');
+    return q;
+  }
+  // Haalt ALLE rijen op, in blokken van 1000 (de API kapt anders stil af).
+  async function haalAlles(bouw){
+    let alle = [];
+    for(let van = 0; van < MAX_RIJEN; van += PAGINAGROOTTE){
+      const { data, error } = await bouw().range(van, van + PAGINAGROOTTE - 1);
+      if(error) throw new Error(error.message);
+      alle = alle.concat(data || []);
+      if(!data || data.length < PAGINAGROOTTE) return alle;
+    }
+    throw new Error('Meer dan ' + MAX_RIJEN.toLocaleString('nl-NL') + ' rijen. Verklein de periode of kies minder categorieën.');
+  }
+  const CNT = { count:'exact', head:true };
+  async function tel(bouw){
+    const { count, error } = await bouw();
+    if(error) throw new Error(error.message);
+    return count || 0;
+  }
+
+  let ref = null; // referentiedata (personen, vestigingen, regio's, locaties)
+  async function laadReferentie(o){
+    const sb = supabaseClient;
+    const [pers, vest, reg, loc] = await Promise.all([
+      haalAlles(() => sb.from('profielen').select('id, voornaam, achternaam, rol, functie, in_dienst, is_leidinggevende, vestiging_id').eq('organisatie_id', o.org).order('id')),
+      haalAlles(() => sb.from('vestigingen').select('id, naam, regio_id').eq('organisatie_id', o.org).order('id')),
+      haalAlles(() => sb.from('regios').select('id, naam').eq('organisatie_id', o.org).order('id')),
+      haalAlles(() => sb.from('locaties').select('id, naam, vestiging_id, aangemaakt_op').eq('organisatie_id', o.org).order('id'))
+    ]);
+    ref = { pers:{}, vest:{}, reg:{}, loc:{}, persLijst:pers, locLijst:loc, pseudo:{}, pseudoTeller:0 };
+    pers.forEach(p => ref.pers[p.id] = p);
+    vest.forEach(v => ref.vest[v.id] = v);
+    reg.forEach(r => ref.reg[r.id] = r);
+    loc.forEach(l => ref.loc[l.id] = l);
+  }
+  // Persoon als tekst: naam, of een nummer zoals "Persoon 003" (binnen deze export steeds hetzelfde nummer)
+  function persoon(id, o){
+    if(!id) return '';
+    if(o.zonderNamen){
+      if(!ref.pseudo[id]){ ref.pseudoTeller++; ref.pseudo[id] = 'Persoon ' + String(ref.pseudoTeller).padStart(3, '0'); }
+      return ref.pseudo[id];
+    }
+    const p = ref.pers[id];
+    return p ? (p.voornaam + ' ' + p.achternaam).trim() : 'Onbekend';
+  }
+  function vestNaam(id){ return id && ref.vest[id] ? ref.vest[id].naam : ''; }
+  function regioVanVest(id){ const v = id && ref.vest[id]; return v && v.regio_id && ref.reg[v.regio_id] ? ref.reg[v.regio_id].naam : ''; }
+  function locNaam(id){ return id && ref.loc[id] ? ref.loc[id].naam : ''; }
+  function vestigingVanPersoon(id){ const p = id && ref.pers[id]; return p ? p.vestiging_id : null; }
+  function teLaat(deadline, afgerond){ return !afgerond && deadline && new Date(deadline) < new Date() ? 'Ja' : 'Nee'; }
+
+  // ---------------------------------------------------------
+  // Per categorie: aantal tellen en rijen opbouwen
+  // ---------------------------------------------------------
+  const sb = () => supabaseClient;
+  const DEF = {
+    meldingen: {
+      q: o => { let q = sb().from('meldingen').select('id', CNT).eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, type, status, ernst, anoniem, aangemaakt_op, vestiging_id, locatie_id, actiehouder_id, classificatie_definitief, materiele_schade_bandbreedte, nla_gemeld, omschrijving, afhandel_notitie, opvolging_tekst',
+      rij: (m, o) => {
+        const r = {
+          Datum: fmtDatum(m.aangemaakt_op), Type: m.type, Status: m.status, Ernst: m.ernst == null ? '' : m.ernst,
+          Anoniem: jaNee(m.anoniem), Regio: regioVanVest(m.vestiging_id), Vestiging: vestNaam(m.vestiging_id), Locatie: locNaam(m.locatie_id),
+          'Classificatie (definitief)': m.classificatie_definitief || '', 'Materiële schade': m.materiele_schade_bandbreedte || '', 'NLA gemeld': jaNee(m.nla_gemeld),
+          'Actiehouder': m.actiehouder_id ? (o.zonderNamen && m.anoniem ? 'Toegewezen' : persoon(m.actiehouder_id, o)) : 'Nog niemand'
+        };
+        if(o.metTekst){ r.Omschrijving = m.omschrijving || ''; r['Notitie afhandeling'] = m.afhandel_notitie || ''; r['Opvolging'] = m.opvolging_tekst || ''; }
+        return r;
+      },
+      sorteer: 'aangemaakt_op'
+    },
+    wpi_bezoeken: {
+      q: o => { let q = sb().from('wpi_bezoeken').select('id', CNT).eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, aangemaakt_op, afgerond, uitvoerder_id, vestiging_id, locatie_id, wpi_formulieren(naam, soort)',
+      rij: (b, o) => ({
+        Datum: fmtDatum(b.aangemaakt_op), Soort: b.wpi_formulieren ? String(b.wpi_formulieren.soort || '').toUpperCase() : '', Formulier: b.wpi_formulieren ? b.wpi_formulieren.naam : '',
+        Uitvoerder: persoon(b.uitvoerder_id, o), Regio: regioVanVest(b.vestiging_id), Vestiging: vestNaam(b.vestiging_id), 'Locatie/project': locNaam(b.locatie_id), Afgerond: jaNee(b.afgerond)
+      }),
+      sorteer: 'aangemaakt_op'
+    },
+    wpi_antwoorden: {
+      q: o => { let q = sb().from('wpi_antwoorden').select('id, wpi_bezoeken!inner(organisatie_id, aangemaakt_op, vestiging_id)', CNT).eq('wpi_bezoeken.organisatie_id', o.org); q = periodeFilter(q, 'wpi_bezoeken.aangemaakt_op', o); if(o.vestiging) q = q.eq('wpi_bezoeken.vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, antwoord, onderbouwing, wpi_vragen(tekst, type, kritiek), wpi_bezoeken!inner(organisatie_id, aangemaakt_op, vestiging_id, afgerond, uitvoerder_id, locatie_id, wpi_formulieren(naam, soort))',
+      rij: (a, o) => {
+        const b = a.wpi_bezoeken || {}, v = a.wpi_vragen || {};
+        const open = v.type === 'open';
+        const r = {
+          Datum: fmtDatum(b.aangemaakt_op), Soort: b.wpi_formulieren ? String(b.wpi_formulieren.soort || '').toUpperCase() : '', Formulier: b.wpi_formulieren ? b.wpi_formulieren.naam : '',
+          Uitvoerder: persoon(b.uitvoerder_id, o), Regio: regioVanVest(b.vestiging_id), Vestiging: vestNaam(b.vestiging_id), 'Locatie/project': locNaam(b.locatie_id),
+          Vraag: v.tekst || '', Vraagtype: v.type || '', Kritiek: jaNee(v.kritiek), Antwoord: open ? (o.metTekst ? (a.antwoord || '') : '(open antwoord: alleen met omschrijvingen)') : (a.antwoord || '')
+        };
+        if(o.metTekst) r.Onderbouwing = a.onderbouwing || '';
+        return r;
+      },
+      sorteer: 'id'
+    },
+    toolboxen: {
+      q: o => { let q = sb().from('toolbox_sessies').select(o.vestiging ? 'id, profielen!inner(vestiging_id)' : 'id', CNT).eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); if(o.vestiging) q = q.eq('profielen.vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, aangemaakt_op, gever_id, toolbox_bibliotheek(naam), toolbox_deelnemers(aanwezig)',
+      rij: (s, o) => ({
+        Datum: fmtDatum(s.aangemaakt_op), Toolbox: s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '', Gever: persoon(s.gever_id, o),
+        Vestiging: vestNaam(vestigingVanPersoon(s.gever_id)), 'Aantal aanwezig': (s.toolbox_deelnemers || []).filter(d => d.aanwezig).length, 'Aantal deelnemers': (s.toolbox_deelnemers || []).length
+      }),
+      sorteer: 'aangemaakt_op'
+    },
+    opleidingen: {
+      q: o => { let q = sb().from('opleiding_pogingen').select('id, profielen!inner(organisatie_id, vestiging_id)', CNT).eq('profielen.organisatie_id', o.org); q = periodeFilter(q, 'afgerond_op', o); if(o.vestiging) q = q.eq('profielen.vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, profiel_id, geslaagd, score, afgerond_op, profielen!inner(organisatie_id, vestiging_id), opleiding_versies(opleidingen(naam))',
+      rij: (p, o) => ({
+        Datum: fmtDatum(p.afgerond_op), Opleiding: p.opleiding_versies && p.opleiding_versies.opleidingen ? p.opleiding_versies.opleidingen.naam : '',
+        Medewerker: persoon(p.profiel_id, o), Vestiging: vestNaam(p.profielen && p.profielen.vestiging_id), Geslaagd: jaNee(p.geslaagd), Score: p.score == null ? '' : p.score
+      }),
+      sorteer: 'afgerond_op'
+    },
+    keuringen: {
+      q: o => { let q = sb().from('keuringen').select('id, arbeidsmiddelen!inner(organisatie_id)', CNT).eq('arbeidsmiddelen.organisatie_id', o.org); q = periodeFilter(q, 'datum', o, true); return q; },
+      kolommen: 'id, datum, resultaat, volgende_keuring, keurmeester_id, reden, arbeidsmiddelen!inner(organisatie_id, uniek_id, type, categorie, herkomst)',
+      rij: (k, o) => {
+        const a = k.arbeidsmiddelen || {};
+        const r = { 'Uniek ID': a.uniek_id || '', Type: a.type || '', Categorie: a.categorie || '', Herkomst: a.herkomst || '', Keuringsdatum: fmtDatum(k.datum), Resultaat: k.resultaat || '', 'Volgende keuring': fmtDatum(k.volgende_keuring), Keurmeester: persoon(k.keurmeester_id, o) };
+        if(o.metTekst) r.Reden = k.reden || '';
+        return r;
+      },
+      sorteer: 'datum'
+    },
+    logboeken: {
+      q: o => { let q = sb().from('logboek_regels').select('id, logboeken!inner(organisatie_id)', CNT).eq('logboeken.organisatie_id', o.org); q = periodeFilter(q, 'tijdstip_invullen', o); return q; },
+      kolommen: 'id, tijdstip_invullen, tijdstip_gebeurtenis, invuller_id, toegewezen_aan, afgerond, boodschap, verloop, afspraken, aanwezigen, afwezigen, afhandel_notitie, naam_vergadering, logboeken!inner(organisatie_id, naam, soort)',
+      rij: (r0, o) => {
+        const l = r0.logboeken || {};
+        const r = { Logboek: l.naam || '', Soort: l.soort || '', Ingevuld: fmtTijd(r0.tijdstip_invullen), Gebeurtenis: fmtTijd(r0.tijdstip_gebeurtenis), Invuller: persoon(r0.invuller_id, o), 'Toegewezen aan': persoon(r0.toegewezen_aan, o), Afgerond: jaNee(r0.afgerond) };
+        if(o.metTekst){ r.Vergadering = r0.naam_vergadering || ''; r.Boodschap = r0.boodschap || ''; r.Verloop = r0.verloop || ''; r.Afspraken = r0.afspraken || ''; r.Aanwezigen = o.zonderNamen ? '(verborgen: zonder namen)' : (r0.aanwezigen || ''); r.Afwezigen = o.zonderNamen ? '(verborgen: zonder namen)' : (r0.afwezigen || ''); r['Notitie afhandeling'] = r0.afhandel_notitie || ''; }
+        return r;
+      },
+      sorteer: 'tijdstip_invullen'
+    },
+    locaties: {
+      q: o => { let q = sb().from('locaties').select('id', CNT).eq('organisatie_id', o.org); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, naam, vestiging_id, aangemaakt_op',
+      rij: l => ({ Naam: l.naam, Regio: regioVanVest(l.vestiging_id), Vestiging: vestNaam(l.vestiging_id), Aangemaakt: fmtDatum(l.aangemaakt_op) }),
+      sorteer: 'naam'
+    },
+    personeel: {
+      q: o => { let q = sb().from('profielen').select('id', CNT).eq('organisatie_id', o.org); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); return q; },
+      kolommen: 'id, voornaam, achternaam, rol, functie, in_dienst, is_leidinggevende, vestiging_id',
+      rij: (p, o) => ({ Persoon: persoon(p.id, o), Rol: p.rol, Functie: p.functie || '', Regio: regioVanVest(p.vestiging_id), Vestiging: vestNaam(p.vestiging_id), Leidinggevende: jaNee(p.is_leidinggevende), 'Account actief': jaNee(p.in_dienst) }),
+      sorteer: 'achternaam'
+    }
+  };
+  // 'acties' en 'stoffen' hebben meerdere bronnen en worden apart opgehaald (zie onder)
+
+  async function rijenVoor(sleutel, o){
+    if(sleutel === 'acties') return await actieRijen(o);
+    if(sleutel === 'stoffen') return await stofRijen(o);
+    const d = DEF[sleutel];
+    let rijen = await haalAlles(() => {
+      let q = sb().from(
+        sleutel === 'wpi_antwoorden' ? 'wpi_antwoorden' :
+        sleutel === 'toolboxen' ? 'toolbox_sessies' :
+        sleutel === 'opleidingen' ? 'opleiding_pogingen' :
+        sleutel === 'logboeken' ? 'logboek_regels' :
+        sleutel === 'personeel' ? 'profielen' : sleutel
+      ).select(d.kolommen);
+      // filters opnieuw opbouwen op de echte selectie
+      if(sleutel === 'meldingen'){ q = q.eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); }
+      else if(sleutel === 'wpi_bezoeken'){ q = q.eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); }
+      else if(sleutel === 'wpi_antwoorden'){ q = q.eq('wpi_bezoeken.organisatie_id', o.org); q = periodeFilter(q, 'wpi_bezoeken.aangemaakt_op', o); if(o.vestiging) q = q.eq('wpi_bezoeken.vestiging_id', o.vestiging); }
+      else if(sleutel === 'toolboxen'){ q = q.eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); }
+      else if(sleutel === 'opleidingen'){ q = q.eq('profielen.organisatie_id', o.org); q = periodeFilter(q, 'afgerond_op', o); if(o.vestiging) q = q.eq('profielen.vestiging_id', o.vestiging); }
+      else if(sleutel === 'keuringen'){ q = q.eq('arbeidsmiddelen.organisatie_id', o.org); q = periodeFilter(q, 'datum', o, true); }
+      else if(sleutel === 'logboeken'){ q = q.eq('logboeken.organisatie_id', o.org); q = periodeFilter(q, 'tijdstip_invullen', o); }
+      else if(sleutel === 'locaties'){ q = q.eq('organisatie_id', o.org); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); }
+      else if(sleutel === 'personeel'){ q = q.eq('organisatie_id', o.org); if(o.vestiging) q = q.eq('vestiging_id', o.vestiging); }
+      return q.order(d.sorteer, { ascending:false }).order('id');
+    });
+    if(sleutel === 'toolboxen' && o.vestiging) rijen = rijen.filter(s => vestigingVanPersoon(s.gever_id) === o.vestiging);
+    return rijen.map(r => d.rij(r, o));
+  }
+
+  async function actieRijen(o){
+    const [wpiActies, logActies] = await Promise.all([
+      haalAlles(() => { let q = sb().from('wpi_antwoord_acties').select('id, omschrijving, toegewezen_aan, deadline, afgerond, afgerond_op, afhandel_notitie, aangemaakt_op').eq('organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); return q.order('aangemaakt_op', { ascending:false }).order('id'); }),
+      haalAlles(() => { let q = sb().from('logboek_acties').select('id, omschrijving, toegewezen_aan, deadline, afgerond, afgerond_op, afhandel_notitie, aangemaakt_op, logboek_regels!inner(logboeken!inner(organisatie_id, naam))').eq('logboek_regels.logboeken.organisatie_id', o.org); q = periodeFilter(q, 'aangemaakt_op', o); return q.order('aangemaakt_op', { ascending:false }).order('id'); })
+    ]);
+    const maak = (a, bron, bronNaam) => {
+      const r = { Bron: bron, Onderdeel: bronNaam || '', Aangemaakt: fmtDatum(a.aangemaakt_op), Deadline: fmtDatum(a.deadline), 'Toegewezen aan': persoon(a.toegewezen_aan, o), Afgerond: jaNee(a.afgerond), 'Afgerond op': fmtDatum(a.afgerond_op), 'Te laat': teLaat(a.deadline, a.afgerond) };
+      if(o.metTekst){ r.Omschrijving = a.omschrijving || ''; r['Notitie afhandeling'] = a.afhandel_notitie || ''; }
+      return r;
+    };
+    return wpiActies.map(a => maak(a, 'WPI/MBB')).concat(logActies.map(a => maak(a, 'Logboek', a.logboek_regels && a.logboek_regels.logboeken ? a.logboek_regels.logboeken.naam : '')));
+  }
+
+  async function stofRijen(o){
+    const stoffen = await haalAlles(() => sb().from('stoffen').select('id, naam, fabrikant, cas_nummer').eq('organisatie_id', o.org).order('naam').order('id'));
+    const wiks = await haalAlles(() => sb().from('wik').select('*').eq('organisatie_id', o.org).order('id'));
+    const wikPerStof = {}; wiks.forEach(w => { wikPerStof[w.stof_id] = w; });
+    const wikIds = wiks.map(w => w.id);
+    const hz = {}, pz = {};
+    for(let i = 0; i < wikIds.length; i += 200){
+      const deel = wikIds.slice(i, i + 200);
+      const [h, p] = await Promise.all([
+        sb().from('wik_hzinnen_gekoppeld').select('wik_id, wik_hzinnen(code)').in('wik_id', deel),
+        sb().from('wik_pzinnen_gekoppeld').select('wik_id, wik_pzinnen(code)').in('wik_id', deel)
+      ]);
+      if(h.error) throw new Error(h.error.message); if(p.error) throw new Error(p.error.message);
+      (h.data||[]).forEach(k => { if(k.wik_hzinnen) (hz[k.wik_id] = hz[k.wik_id] || []).push(k.wik_hzinnen.code); });
+      (p.data||[]).forEach(k => { if(k.wik_pzinnen) (pz[k.wik_id] = pz[k.wik_id] || []).push(k.wik_pzinnen.code); });
+    }
+    return stoffen.map(s => {
+      const w = wikPerStof[s.id];
+      const r = { Naam: s.naam, Fabrikant: s.fabrikant || '', 'CAS-nummer': s.cas_nummer || '', 'WIK aanwezig': jaNee(!!w), 'H-zinnen': w ? (hz[w.id]||[]).join(', ') : '', 'P-zinnen': w ? (pz[w.id]||[]).join(', ') : '' };
+      if(o.metTekst && w){ r.PBM = w.pbm || ''; r.EHBO = w.ehbo || ''; r.Calamiteiten = w.calamiteiten || ''; r['Opslag/afval'] = w.opslag_afval || ''; r['Extra toelichting'] = w.extra_tekst || ''; }
+      return r;
+    });
+  }
+
+  // ---------------------------------------------------------
+  // Aantallen tonen (voorbeeld) en exporteren
+  // ---------------------------------------------------------
+  function toonFout(t){ const f = document.getElementById('fout'); f.textContent = t; f.classList.toggle('verborgen', !t); }
+  function setStatus(t){ document.getElementById('status').textContent = t || ''; }
+  function controleer(o, cats){
+    if(!cats.length) return 'Kies minstens één categorie.';
+    if(o.van && o.tot && o.van > o.tot) return 'De begindatum ligt na de einddatum.';
+    return null;
+  }
+
+  async function bepaalAantallen(){
+    toonFout(''); document.getElementById('klaar').classList.add('verborgen');
+    const o = opties(), cats = gekozen();
+    const fout = controleer(o, cats); if(fout){ toonFout(fout); return; }
+    document.getElementById('btnAantallen').disabled = true; document.getElementById('btnExport').disabled = true;
+    try{
+      setStatus('Aantallen bepalen…');
+      laatsteAantallen = {};
+      for(const k of cats){
+        let n;
+        if(k === 'acties'){
+          const a = await periodeFilter(sb().from('wpi_antwoord_acties').select('id', CNT).eq('organisatie_id', o.org), 'aangemaakt_op', o);
+          const b = await periodeFilter(sb().from('logboek_acties').select('id, logboek_regels!inner(logboeken!inner(organisatie_id))', CNT).eq('logboek_regels.logboeken.organisatie_id', o.org), 'aangemaakt_op', o);
+          if(a.error) throw new Error(a.error.message); if(b.error) throw new Error(b.error.message);
+          n = (a.count||0) + (b.count||0);
+        } else if(k === 'stoffen'){
+          const r = await sb().from('stoffen').select('id', { count:'exact', head:true }).eq('organisatie_id', o.org);
+          if(r.error) throw new Error(r.error.message); n = r.count || 0;
+        } else {
+          n = await tel(() => DEF[k].q(o));
+        }
+        laatsteAantallen[k] = n;
+        document.getElementById('aantal-' + k).textContent = typeof n === 'number' ? n.toLocaleString('nl-NL') + (n === 1 ? ' rij' : ' rijen') : n;
+      }
+      setStatus('');
+    }catch(e){ toonFout('Aantallen bepalen mislukt: ' + e.message); setStatus(''); }
+    document.getElementById('btnAantallen').disabled = false; document.getElementById('btnExport').disabled = false;
+  }
+
+  function csvCel(w){
+    let s = String(w == null ? '' : w);
+    if(/^[=+\-@\t\r]/.test(s)) s = "'" + s; // voorkomt dat Excel een formule uitvoert
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function naarCsv(rijen){
+    if(!rijen.length) return '\uFEFFGeen data\r\n';
+    const kol = Object.keys(rijen[0]);
+    return '\uFEFF' + [kol.map(csvCel).join(';')].concat(rijen.map(r => kol.map(k => csvCel(r[k])).join(';'))).join('\r\n') + '\r\n';
+  }
+  function download(blob, naam){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = naam;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  async function exporteer(){
+    toonFout(''); document.getElementById('klaar').classList.add('verborgen');
+    const o = opties(), cats = gekozen();
+    const fout = controleer(o, cats); if(fout){ toonFout(fout); return; }
+    if(!o.zonderNamen || o.metTekst){
+      const delen = []; if(!o.zonderNamen) delen.push('met namen'); if(o.metTekst) delen.push('met vrije tekst');
+      if(!confirm('Je exporteert ' + delen.join(' en ') + '. Dit kan persoonsgegevens of gevoelige details bevatten en wordt vastgelegd in de audittrail.\n\nWeet je zeker dat je wilt doorgaan?')) return;
+    }
+    document.getElementById('btnAantallen').disabled = true; document.getElementById('btnExport').disabled = true;
+    try{
+      setStatus('Voorbereiden…');
+      await laadReferentie(o);
+      const sheets = {}, aantallen = {};
+      for(const k of cats){
+        const naam = CATEGORIEEN.find(c => c.sleutel === k).naam;
+        setStatus('Ophalen: ' + naam + '…');
+        const rijen = await rijenVoor(k, o);
+        sheets[k] = rijen; aantallen[k] = rijen.length;
+        document.getElementById('aantal-' + k).textContent = rijen.length.toLocaleString('nl-NL') + (rijen.length === 1 ? ' rij' : ' rijen');
+      }
+      // Eerst vastleggen. Lukt dat niet, dan krijgt de gebruiker geen bestand.
+      setStatus('Vastleggen in de audittrail…');
+      const { error: logFout } = await sb().rpc('export_vastleggen', {
+        p_categorieen: cats, p_aantallen: aantallen, p_van: o.van, p_tot: o.tot, p_vestiging: o.vestiging,
+        p_zonder_namen: o.zonderNamen, p_met_tekst: o.metTekst, p_formaat: o.formaat
+      });
+      if(logFout) throw new Error('Kon de export niet vastleggen in de audittrail, dus er is geen bestand gemaakt: ' + logFout.message);
+
+      setStatus('Bestand maken…');
+      const datum = new Date().toISOString().slice(0,10);
+      const orgNaam = 'export';
+      if(o.formaat === 'xlsx'){
+        const wb = XLSX.utils.book_new();
+        cats.forEach(k => {
+          const ws = XLSX.utils.json_to_sheet(sheets[k].length ? sheets[k] : [{ info:'Geen data in deze selectie' }]);
+          XLSX.utils.book_append_sheet(wb, ws, CATEGORIEEN.find(c => c.sleutel === k).naam.replace(/[\[\]:*?\/\\]/g,' ').slice(0, 31));
+        });
+        XLSX.writeFile(wb, 'AppVoorVeiligheid_' + orgNaam + '_' + datum + '.xlsx');
+      } else if(cats.length === 1){
+        download(new Blob([naarCsv(sheets[cats[0]])], { type:'text/csv;charset=utf-8' }), 'AppVoorVeiligheid_' + cats[0] + '_' + datum + '.csv');
+      } else {
+        const zip = new JSZip();
+        cats.forEach(k => zip.file(k + '.csv', naarCsv(sheets[k])));
+        download(await zip.generateAsync({ type:'blob' }), 'AppVoorVeiligheid_' + orgNaam + '_' + datum + '.zip');
+      }
+      setStatus('');
+      const totaal = Object.values(aantallen).reduce((a, b) => a + b, 0);
+      const k = document.getElementById('klaar');
+      k.textContent = '✓ Klaar: ' + totaal.toLocaleString('nl-NL') + ' rijen in ' + cats.length + ' categorie' + (cats.length === 1 ? '' : 'ën') + ' gedownload. De export is vastgelegd in de audittrail.';
+      k.classList.remove('verborgen');
+    }catch(e){
+      toonFout('Exporteren mislukt: ' + e.message); setStatus('');
+    }
+    ref = null;
+    document.getElementById('btnAantallen').disabled = false; document.getElementById('btnExport').disabled = false;
+  }
+
+  if(supabaseClient){
+    supabaseClient.auth.getSession().then(({ data:{ session } }) => {
+      if(session) initApp();
+      else { document.getElementById('laad-scherm').style.display = 'none'; document.getElementById('login-scherm').classList.remove('verborgen'); }
+    });
+  } else {
+    document.getElementById('laad-scherm').style.display = 'none';
+    document.getElementById('login-scherm').classList.remove('verborgen');
+  }
+</script>
+</body>
+</html>

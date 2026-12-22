@@ -33,6 +33,7 @@
   .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; }
   .tag.verwijderd{ background:var(--red-dim); color:var(--red); }
   .tag.afgehandeld{ background:var(--green-dim); color:var(--green); }
+  .tag.geexporteerd{ background:var(--amber-dim); color:var(--amber); }
   .meta{ font-size:12px; color:var(--text-soft); }
   .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
   #login-scherm{ max-width:400px; margin:80px auto; }
@@ -85,6 +86,7 @@
     <div class="tab actief" id="tabAlle" onclick="setFilter(null)">Alles</div>
     <div class="tab" id="tabVerwijderd" onclick="setFilter('verwijderd')">Verwijderd</div>
     <div class="tab" id="tabAfgehandeld" onclick="setFilter('afgehandeld')">Afgehandeld</div>
+    <div class="tab" id="tabGeexporteerd" onclick="setFilter('geexporteerd')">Geëxporteerd</div>
   </div>
   <div class="row" style="gap:10px; margin-top:12px; margin-bottom:16px; align-items:flex-end;">
     <div style="flex:1">
@@ -132,7 +134,7 @@
     logboeken: 'Logboek', logboek_regels: 'Logboekregel', processen: 'Proces',
     keuringscategorieen: 'Keuringscategorie', arbeidsmiddelen: 'Arbeidsmiddel',
     meldingen: 'Melding', stof_aanvragen: 'Stofaanvraag', arbeidsmiddel_aanvragen: 'Arbeidsmiddelaanvraag',
-    logboek_acties: 'Logboekactie', wpi_bezoeken: 'WPI/MBB-bezoek'
+    logboek_acties: 'Logboekactie', wpi_bezoeken: 'WPI/MBB-bezoek', export: 'Data-export'
   };
 
   async function login(){
@@ -181,6 +183,7 @@
     document.getElementById('tabAlle').classList.toggle('actief', f===null);
     document.getElementById('tabVerwijderd').classList.toggle('actief', f==='verwijderd');
     document.getElementById('tabAfgehandeld').classList.toggle('actief', f==='afgehandeld');
+    document.getElementById('tabGeexporteerd').classList.toggle('actief', f==='geexporteerd');
     render();
   }
 
@@ -253,7 +256,7 @@
     inhoud.innerHTML = (logs||[]).map(l => `
       <div class="card">
         <div class="row">
-          <span class="tag ${l.actie}">${l.actie}</span>
+          <span class="tag ${l.actie}">${l.actie === 'geexporteerd' ? 'geëxporteerd' : l.actie}</span>
           <span class="meta">${new Date(l.aangemaakt_op).toLocaleString('nl-NL')}</span>
         </div>
         <div style="font-size:13px; margin-top:8px">
