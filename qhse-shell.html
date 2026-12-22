@@ -421,6 +421,24 @@
     return !m.moduleKey || !uitgeschakeldeModules.includes(m.moduleKey);
   }
 
+  // Extra zekerheid op de telefoon: de pagina in het venster krijgt altijd precies de ruimte die er is
+  // (een iframe valt anders terug op 150 px hoog als de browser de CSS-hoogte niet toepast).
+  function pasFrameHoogteAan(){
+    const gebied = document.getElementById('frameGebied'), frame = document.getElementById('hoofdFrame');
+    if(!gebied || !frame) return;
+    if(window.matchMedia('(max-width: 760px)').matches){
+      const pad = parseFloat(getComputedStyle(gebied).paddingBottom) || 0;
+      const h = gebied.clientHeight - pad;
+      if(h > 100) frame.style.setProperty('height', h + 'px', 'important');
+    } else {
+      frame.style.removeProperty('height');
+    }
+  }
+  window.addEventListener('resize', pasFrameHoogteAan);
+  window.addEventListener('orientationchange', () => setTimeout(pasFrameHoogteAan, 200));
+  try{ new ResizeObserver(pasFrameHoogteAan).observe(document.getElementById('frameGebied')); }catch(e){}
+  setInterval(pasFrameHoogteAan, 1500);
+
   // Menu links in- of uitklappen; de keuze onthoudt deze browser.
   function zetRailTitels(){
     document.querySelectorAll('#rail .rail-item').forEach(i => {
