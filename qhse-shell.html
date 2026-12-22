@@ -319,8 +319,6 @@
   ];
   const MODULES_BACKEND = [
     { naam:'Compliance', naam_en:'Compliance', pagina:'qhse-beheer-compliance.html', icon:'compliance', rollen:['admin','kam'] },
-    { naam:'Project Delta P', naam_en:'Project Delta P', pagina:'qhse-delta-p.html', icon:'deltap', rollen:['admin','kam','hr'], deltaP:true, moduleKey:'delta_p' },
-    { naam:'Project Delta P organigram', naam_en:'Project Delta P org chart', pagina:'qhse-delta-p-organigram.html', icon:'organigram', rollen:['admin','kam'], deltaP:true, moduleKey:'delta_p' },
     { naam:'Incidenten', naam_en:'Incidents', pagina:'qhse-beheer-incidenten.html', icon:'incidenten', rollen:['admin','kam'] },
     { naam:'Personeel', naam_en:'Personnel', pagina:'qhse-beheer-personeel.html', icon:'personeel', rollen:['admin','hr','kam'] },
     { naam:'Groepen', naam_en:'Groups', pagina:'qhse-beheer-groepen.html', icon:'groepen', rollen:['admin','hr'] },
@@ -332,6 +330,8 @@
     { naam:'Stoffen', naam_en:'Substances', pagina:'qhse-beheer-stoffen.html', icon:'stoffen', rollen:['admin','kam'], moduleKey:'stoffen' },
     { naam:'Keuringen', naam_en:'Inspections', pagina:'qhse-beheer-keuringen.html', icon:'keuringen', rollen:['admin','kam','keurmeester'], moduleKey:'keuringen' },
     { naam:'Logboeken', naam_en:'Logbooks', pagina:'qhse-beheer-logboeken.html', icon:'logboeken', rollen:['admin','kam'], moduleKey:'logboeken' },
+    { naam:'Project Delta P', naam_en:'Project Delta P', pagina:'qhse-delta-p.html', icon:'deltap', rollen:['admin','kam','hr'], deltaP:true, moduleKey:'delta_p' },
+    { naam:'Project Delta P organigram', naam_en:'Project Delta P org chart', pagina:'qhse-delta-p-organigram.html', icon:'organigram', rollen:['admin','kam'], deltaP:true, moduleKey:'delta_p' },
     { naam:'Instellingen', naam_en:'Settings', pagina:'qhse-beheer-instellingen.html', icon:'instellingen', rollen:['admin'] },
     { naam:'Audittrail', naam_en:'Audit trail', pagina:'qhse-beheer-auditlog.html', icon:'auditlog', rollen:['admin','kam'] },
   ];
@@ -414,7 +414,7 @@
   const MAAT_FACTOREN = { klein:0.85, normaal:1, groot:1.3, extra:1.6 };
   let huidigeOmgevingTegels = 'frontend';
   let indelenActief = false;
-  let weergaveKeuze = { maat:'auto', soort:'tegels', volgorde:{ frontend:[], backend:[] } };
+  let weergaveKeuze = { maat:'normaal', soort:'tegels', volgorde:{ frontend:[], backend:[] } };
 
   function leesWeergave(){
     try{
