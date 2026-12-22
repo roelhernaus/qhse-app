@@ -89,20 +89,50 @@
   #topbar .whoami .rol{ font-size:11px; color:var(--text-tertiary); }
   #frameGebied{ flex:1; position:relative; background:var(--bg); overflow-y:auto; }
   #frameGebied iframe{ position:absolute; inset:0; width:100%; height:100%; border:none; }
-  #dashboardScherm{ padding:28px 32px; max-width:960px; }
+  #dashboardScherm{ --ts:1; padding:calc(28px*var(--ts)) calc(32px*var(--ts)); max-width:none; }
   #dashboardScherm .eyebrow{ font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-tertiary); margin-bottom:4px; }
-  #dashboardScherm h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:26px; margin-bottom:22px; }
-  .tegel-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:18px; }
+  .dash-kop{ display:flex; align-items:flex-end; gap:12px; margin-bottom:22px; flex-wrap:wrap; }
+  #dashboardScherm h2{ font-family:'Oswald',sans-serif; font-weight:600; font-size:calc(26px*var(--ts)); margin:0; }
+  .weergave-wrap{ position:relative; margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .weergave-knop{ border:1px solid var(--border); background:var(--bg-card); color:var(--text-secondary); border-radius:8px; padding:7px 12px; font-size:12.5px; cursor:pointer; font-family:inherit; }
+  .weergave-knop:hover{ border-color:var(--accent); color:var(--text-primary); }
+  .weergave-knop.actief{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .weergave-paneel{ position:absolute; top:calc(100% + 6px); right:0; z-index:20; width:260px; background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:14px; box-shadow:0 10px 28px rgba(0,0,0,0.16); display:none; }
+  .weergave-paneel.open{ display:block; }
+  .weergave-paneel .wp-titel{ font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-tertiary); margin:0 0 6px; }
+  .weergave-paneel .wp-rij{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .weergave-paneel .wp-rij button{ flex:1 1 auto; border:1px solid var(--border); background:transparent; color:var(--text-primary); border-radius:7px; padding:6px 8px; font-size:12px; cursor:pointer; font-family:inherit; }
+  .weergave-paneel .wp-rij button.actief{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .weergave-paneel .wp-link{ font-size:12px; color:var(--text-secondary); cursor:pointer; text-decoration:underline; display:block; margin-top:2px; }
+  .tegel-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(240px*var(--ts)), 1fr)); gap:calc(18px*var(--ts)); }
   .tegel{
-    position:relative; background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:26px;
-    cursor:pointer; transition:.12s ease; display:flex; flex-direction:column; gap:16px; min-height:130px;
+    position:relative; background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:calc(26px*var(--ts));
+    cursor:pointer; transition:.12s ease; display:flex; flex-direction:column; gap:calc(16px*var(--ts)); min-height:calc(130px*var(--ts));
   }
   .tegel:hover{ border-color:var(--accent); transform:translateY(-2px); box-shadow:0 6px 18px rgba(0,0,0,0.08); }
   .tegel .tegel-icon{
-    width:56px; height:56px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+    width:calc(56px*var(--ts)); height:calc(56px*var(--ts)); border-radius:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0;
   }
-  .tegel .tegel-icon svg{ width:28px; height:28px; }
-  .tegel .tegel-naam{ font-family:'Oswald',sans-serif; font-size:17px; font-weight:600; }
+  .tegel .tegel-icon svg{ width:calc(28px*var(--ts)); height:calc(28px*var(--ts)); }
+  .tegel .tegel-naam{ font-family:'Oswald',sans-serif; font-size:calc(17px*var(--ts)); font-weight:600; }
+  /* lijstweergave */
+  .tegel-grid.lijst{ grid-template-columns:repeat(auto-fill, minmax(calc(380px*var(--ts)), 1fr)); gap:calc(10px*var(--ts)); }
+  .tegel-grid.lijst .tegel{ flex-direction:row; align-items:center; min-height:0; padding:calc(12px*var(--ts)) calc(16px*var(--ts)); gap:calc(14px*var(--ts)); }
+  .tegel-grid.lijst .tegel:hover{ transform:none; }
+  .tegel-grid.lijst .tegel .tegel-icon{ width:calc(40px*var(--ts)); height:calc(40px*var(--ts)); border-radius:10px; }
+  .tegel-grid.lijst .tegel .tegel-icon svg{ width:calc(21px*var(--ts)); height:calc(21px*var(--ts)); }
+  .tegel-grid.lijst .tegel .tegel-badge{ top:50%; transform:translateY(-50%); }
+  .tegel-grid.lijst .tegel .tegel-status{ margin-top:0; margin-left:auto; padding-right:60px; }
+  /* indelen */
+  .tegel-grid.indelen .tegel{ cursor:grab; outline:2px dashed var(--border); outline-offset:-2px; }
+  .tegel-grid.indelen .tegel:hover{ transform:none; box-shadow:none; }
+  .tegel-grid.indelen .tegel.sleep{ opacity:.35; }
+  .tegel-grid.indelen .tegel.doel{ outline-color:var(--accent); }
+  .tegel-pijlen{ display:none; position:absolute; left:8px; bottom:8px; gap:4px; z-index:2; }
+  .tegel-grid.indelen .tegel-pijlen{ display:flex; }
+  .tegel-grid.lijst .tegel-pijlen{ bottom:auto; top:50%; transform:translateY(-50%); left:auto; right:8px; }
+  .tegel-pijlen button{ width:30px; height:30px; border-radius:7px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-primary); cursor:pointer; font-size:14px; line-height:1; }
+  .tegel-pijlen button:hover{ border-color:var(--accent); color:var(--accent); }
   .tegel-status{ font-size:11px; font-weight:600; margin-top:6px; }
   .tegel-status.zichtbaar{ color:var(--accent); }
   .tegel-status.verborgen-status{ color:#b57a10; }
@@ -217,7 +247,23 @@
     <div id="frameGebied">
       <div id="dashboardScherm">
         <div class="eyebrow" id="lblOverzicht">Overzicht</div>
-        <h2 id="lblDashboard">Dashboard</h2>
+        <div class="dash-kop">
+          <h2 id="lblDashboard">Dashboard</h2>
+          <div class="weergave-wrap">
+            <button class="weergave-knop" id="btnIndelenKlaar" style="display:none" onclick="zetIndelen(false)">Klaar</button>
+            <button class="weergave-knop" id="btnWeergave" onclick="wisselWeergavePaneel(event)">⚙ Weergave</button>
+            <div class="weergave-paneel" id="weergavePaneel" onclick="event.stopPropagation()">
+              <div class="wp-titel" id="wpTitelMaat">Grootte</div>
+              <div class="wp-rij" id="wpMaat"></div>
+              <div class="wp-titel" id="wpTitelWeergave">Weergave</div>
+              <div class="wp-rij" id="wpWeergave"></div>
+              <div class="wp-titel" id="wpTitelVolgorde">Volgorde</div>
+              <div class="wp-rij"><button id="btnIndelen" onclick="zetIndelen(true)">Indelen</button></div>
+              <span class="wp-link" id="btnVolgordeReset" onclick="herstelVolgorde()">Standaardvolgorde herstellen</span>
+              <p style="font-size:11px; color:var(--text-tertiary); margin:10px 0 0;" id="wpToelichting">Deze keuzes gelden alleen voor deze browser op dit apparaat.</p>
+            </div>
+          </div>
+        </div>
         <div class="tegel-grid" id="tegelGrid"></div>
       </div>
       <iframe id="hoofdFrame" src="" style="display:none"></iframe>
@@ -306,7 +352,11 @@
       medewerkersApp: 'Medewerkers-app', beheerdersdashboard: 'Beheerdersdashboard',
       inloggenMislukt: 'Inloggen mislukt: ', onverwachteFout: 'Onverwachte fout: ',
       supabaseNietGeladen: 'Supabase niet geladen.',
-      zichtbaarVoorMedewerkers: 'Zichtbaar voor medewerkers', nietZichtbaarVoorMedewerkers: 'Niet zichtbaar voor medewerkers'
+      zichtbaarVoorMedewerkers: 'Zichtbaar voor medewerkers', nietZichtbaarVoorMedewerkers: 'Niet zichtbaar voor medewerkers',
+      weergave: '⚙ Weergave', grootte: 'Grootte', weergaveSoort: 'Weergave', volgorde: 'Volgorde', indelen: 'Indelen', klaar: 'Klaar',
+      herstelVolgorde: 'Standaardvolgorde herstellen', alleenDezeBrowser: 'Deze keuzes gelden alleen voor deze browser op dit apparaat.',
+      maatAuto: 'Automatisch', maatKlein: 'Klein', maatNormaal: 'Normaal', maatGroot: 'Groot', maatExtra: 'Extra groot',
+      tegels: 'Tegels', lijst: 'Lijst', omhoog: 'Eerder', omlaag: 'Later'
     },
     en: {
       voorJou: 'For you', beheer: 'Admin', dashboard: 'Dashboard', overzicht: 'Overview',
@@ -315,7 +365,11 @@
       medewerkersApp: 'Employee app', beheerdersdashboard: 'Admin dashboard',
       inloggenMislukt: 'Login failed: ', onverwachteFout: 'Unexpected error: ',
       supabaseNietGeladen: 'Supabase failed to load.',
-      zichtbaarVoorMedewerkers: 'Visible to employees', nietZichtbaarVoorMedewerkers: 'Not visible to employees'
+      zichtbaarVoorMedewerkers: 'Visible to employees', nietZichtbaarVoorMedewerkers: 'Not visible to employees',
+      weergave: '⚙ View', grootte: 'Size', weergaveSoort: 'Layout', volgorde: 'Order', indelen: 'Rearrange', klaar: 'Done',
+      herstelVolgorde: 'Restore default order', alleenDezeBrowser: 'These choices apply to this browser on this device only.',
+      maatAuto: 'Automatic', maatKlein: 'Small', maatNormaal: 'Normal', maatGroot: 'Large', maatExtra: 'Extra large',
+      tegels: 'Tiles', lijst: 'List', omhoog: 'Earlier', omlaag: 'Later'
     }
   };
 
@@ -355,19 +409,137 @@
       toegestaneBackend.map(m => `<div class="rail-item" data-pagina="${m.pagina}" onclick="ga(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${ICONEN[m.icon]}</svg>${moduleNaam(m)}${m.moduleKey ? `<span class="module-status ${isModuleZichtbaar(m)?'zichtbaar':'verborgen-status'}">${isModuleZichtbaar(m) ? '●' : '○'}</span>` : ''}</div>`).join('');
   }
 
+  // ---- Dashboard-weergave (per browser, in localStorage) ----
+  const WEERGAVE_SLEUTEL = 'avv_dashboard_weergave_v1';
+  const MAAT_FACTOREN = { klein:0.85, normaal:1, groot:1.3, extra:1.6 };
+  let huidigeOmgevingTegels = 'frontend';
+  let indelenActief = false;
+  let weergaveKeuze = { maat:'auto', soort:'tegels', volgorde:{ frontend:[], backend:[] } };
+
+  function leesWeergave(){
+    try{
+      const o = JSON.parse(localStorage.getItem(WEERGAVE_SLEUTEL) || 'null');
+      if(o && typeof o === 'object'){
+        if(['auto','klein','normaal','groot','extra'].includes(o.maat)) weergaveKeuze.maat = o.maat;
+        if(['tegels','lijst'].includes(o.soort)) weergaveKeuze.soort = o.soort;
+        ['frontend','backend'].forEach(k => {
+          if(o.volgorde && Array.isArray(o.volgorde[k])) weergaveKeuze.volgorde[k] = o.volgorde[k].filter(x => typeof x === 'string').slice(0,100);
+        });
+      }
+    }catch(e){}
+  }
+  function bewaarWeergave(){
+    try{ localStorage.setItem(WEERGAVE_SLEUTEL, JSON.stringify(weergaveKeuze)); }catch(e){}
+  }
+  function berekenSchaal(){
+    if(weergaveKeuze.maat !== 'auto') return MAAT_FACTOREN[weergaveKeuze.maat] || 1;
+    // automatisch: op grote schermen groeit alles mee (laptop = 1, groot scherm tot 1.5)
+    const w = window.innerWidth;
+    return Math.max(1, Math.min(1.5, Math.round((w / 1600) * 20) / 20));
+  }
+  function pasWeergaveToe(){
+    const d = document.getElementById('dashboardScherm');
+    d.style.setProperty('--ts', String(berekenSchaal()));
+    document.getElementById('tegelGrid').classList.toggle('lijst', weergaveKeuze.soort === 'lijst');
+    bouwWeergavePaneel();
+  }
+  function bouwWeergavePaneel(){
+    const maten = [['auto','maatAuto'],['klein','maatKlein'],['normaal','maatNormaal'],['groot','maatGroot'],['extra','maatExtra']];
+    document.getElementById('wpMaat').innerHTML = maten.map(([k,tk]) => `<button type="button" class="${weergaveKeuze.maat===k?'actief':''}" onclick="kiesMaat('${k}')">${t(tk)}</button>`).join('');
+    document.getElementById('wpWeergave').innerHTML = [['tegels','tegels'],['lijst','lijst']].map(([k,tk]) => `<button type="button" class="${weergaveKeuze.soort===k?'actief':''}" onclick="kiesSoort('${k}')">${t(tk)}</button>`).join('');
+    document.getElementById('btnWeergave').textContent = t('weergave');
+    document.getElementById('wpTitelMaat').textContent = t('grootte');
+    document.getElementById('wpTitelWeergave').textContent = t('weergaveSoort');
+    document.getElementById('wpTitelVolgorde').textContent = t('volgorde');
+    document.getElementById('btnIndelen').textContent = t('indelen');
+    document.getElementById('btnIndelenKlaar').textContent = t('klaar');
+    document.getElementById('btnVolgordeReset').textContent = t('herstelVolgorde');
+    document.getElementById('wpToelichting').textContent = t('alleenDezeBrowser');
+  }
+  function kiesMaat(k){ weergaveKeuze.maat = k; bewaarWeergave(); pasWeergaveToe(); }
+  function kiesSoort(k){ weergaveKeuze.soort = k; bewaarWeergave(); pasWeergaveToe(); }
+  function wisselWeergavePaneel(e){
+    e.stopPropagation();
+    document.getElementById('weergavePaneel').classList.toggle('open');
+  }
+  document.addEventListener('click', () => {
+    const p = document.getElementById('weergavePaneel');
+    if(p) p.classList.remove('open');
+  });
+  window.addEventListener('resize', () => { if(weergaveKeuze.maat === 'auto') pasWeergaveToe(); });
+
+  function zetIndelen(aan){
+    indelenActief = aan;
+    document.getElementById('tegelGrid').classList.toggle('indelen', aan);
+    document.getElementById('btnIndelenKlaar').style.display = aan ? '' : 'none';
+    document.getElementById('btnWeergave').style.display = aan ? 'none' : '';
+    document.getElementById('weergavePaneel').classList.remove('open');
+    document.querySelectorAll('#tegelGrid .tegel').forEach(el => { el.draggable = aan; });
+  }
+  function pasVolgordeToe(){
+    const grid = document.getElementById('tegelGrid');
+    const opgeslagen = weergaveKeuze.volgorde[huidigeOmgevingTegels] || [];
+    if(!opgeslagen.length) return;
+    const tegels = Array.from(grid.querySelectorAll('.tegel'));
+    // tegels die niet in de opgeslagen volgorde staan (nieuw of net vrijgegeven) komen achteraan
+    const rang = el => { const i = opgeslagen.indexOf(el.dataset.pagina); return i === -1 ? 1e6 : i; };
+    tegels.map((el,i) => ({ el, i })).sort((a,b) => (rang(a.el) - rang(b.el)) || (a.i - b.i)).forEach(x => grid.appendChild(x.el));
+  }
+  function bewaarHuidigeVolgorde(){
+    weergaveKeuze.volgorde[huidigeOmgevingTegels] = Array.from(document.querySelectorAll('#tegelGrid .tegel')).map(el => el.dataset.pagina);
+    bewaarWeergave();
+  }
+  function verplaatsTegel(e, knop, richting){
+    e.stopPropagation();
+    const el = knop.closest('.tegel');
+    if(richting < 0 && el.previousElementSibling) el.parentNode.insertBefore(el, el.previousElementSibling);
+    if(richting > 0 && el.nextElementSibling) el.parentNode.insertBefore(el.nextElementSibling, el);
+    bewaarHuidigeVolgorde();
+  }
+  function herstelVolgorde(){
+    weergaveKeuze.volgorde[huidigeOmgevingTegels] = [];
+    bewaarWeergave();
+    document.getElementById('weergavePaneel').classList.remove('open');
+    kiesOmgeving(huidigeOmgevingTegels);
+  }
+  function koppelSleep(){
+    let sleepEl = null;
+    document.querySelectorAll('#tegelGrid .tegel').forEach(el => {
+      el.addEventListener('dragstart', e => { if(!indelenActief){ e.preventDefault(); return; } sleepEl = el; el.classList.add('sleep'); try{ e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.pagina); }catch(x){} });
+      el.addEventListener('dragend', () => { el.classList.remove('sleep'); document.querySelectorAll('#tegelGrid .tegel.doel').forEach(x => x.classList.remove('doel')); sleepEl = null; });
+      el.addEventListener('dragover', e => { if(indelenActief && sleepEl && sleepEl !== el){ e.preventDefault(); el.classList.add('doel'); } });
+      el.addEventListener('dragleave', () => el.classList.remove('doel'));
+      el.addEventListener('drop', e => {
+        if(!indelenActief || !sleepEl || sleepEl === el) return;
+        e.preventDefault();
+        el.classList.remove('doel');
+        const kinderen = Array.from(el.parentNode.children);
+        if(kinderen.indexOf(sleepEl) < kinderen.indexOf(el)) el.parentNode.insertBefore(sleepEl, el.nextSibling);
+        else el.parentNode.insertBefore(sleepEl, el);
+        bewaarHuidigeVolgorde();
+      });
+      el.draggable = indelenActief;
+    });
+  }
+
   function bouwTegels(lijst, isBeheer){
     document.getElementById('tegelGrid').innerHTML = lijst.map((m,i) => `
-      <div class="tegel" onclick="openVanuitTegel('${m.pagina}')">
+      <div class="tegel" data-pagina="${m.pagina}" onclick="openVanuitTegel('${m.pagina}')">
         <div class="tegel-icon" style="background:${KLEUREN[i % KLEUREN.length]}22; color:${KLEUREN[i % KLEUREN.length]}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${ICONEN[m.icon]}</svg>
         </div>
         <div class="tegel-naam">${moduleNaam(m)}</div>
         ${isBeheer && m.moduleKey ? `<div class="tegel-status ${isModuleZichtbaar(m)?'zichtbaar':'verborgen-status'}">${isModuleZichtbaar(m) ? t('zichtbaarVoorMedewerkers') : t('nietZichtbaarVoorMedewerkers')}</div>` : ''}
+        <div class="tegel-pijlen"><button type="button" title="${t('omhoog')}" onclick="verplaatsTegel(event,this,-1)">◀</button><button type="button" title="${t('omlaag')}" onclick="verplaatsTegel(event,this,1)">▶</button></div>
       </div>
     `).join('');
+    huidigeOmgevingTegels = isBeheer ? 'backend' : 'frontend';
+    pasVolgordeToe();
+    koppelSleep();
   }
 
   function openVanuitTegel(pagina){
+    if(indelenActief) return;
     document.getElementById('dashboardScherm').style.display = 'none';
     document.getElementById('hoofdFrame').style.display = 'block';
     document.getElementById('hoofdFrame').src = pagina;
@@ -701,7 +873,9 @@
     document.getElementById('btnBackend').classList.toggle('actief', omgeving==='backend');
     document.getElementById('railItemsFrontend').classList.toggle('verborgen', omgeving!=='frontend');
     document.getElementById('railItemsBackend').classList.toggle('verborgen', omgeving!=='backend');
+    if(indelenActief) zetIndelen(false);
     bouwTegels(omgeving==='frontend' ? MODULES_FRONTEND.filter(isModuleZichtbaar) : toegestaneBackend, omgeving==='backend');
+    pasWeergaveToe();
     toonDashboard();
     pasActiesBadgeToe();
     pasIncidentenBadgeToe();
@@ -714,6 +888,8 @@
     document.getElementById('hoofdFrame').style.display = 'block';
     document.getElementById('hoofdFrame').src = el.dataset.pagina;
   }
+
+  leesWeergave();
 
   if(supabaseClient){
     supabaseClient.auth.getSession().then(({ data:{ session } }) => {
