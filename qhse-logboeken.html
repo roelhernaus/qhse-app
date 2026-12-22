@@ -273,7 +273,14 @@
           acties = acties.concat(data || []);
         }
       }
-      const { data: org } = await supabaseClient.from('organisaties').select('naam').eq('id', huidigProfiel.organisatie_id).single();
+      const { data: org } = await supabaseClient.from('organisaties').select('naam, logo_pad').eq('id', huidigProfiel.organisatie_id).single();
+      let logoUrl = null;
+      if(formaat === 'afdrukken' && org && org.logo_pad){
+        try{
+          const { data: lg } = await supabaseClient.storage.from('organisatie-branding').createSignedUrl(org.logo_pad, 600);
+          if(lg && lg.signedUrl) logoUrl = lg.signedUrl;
+        }catch(e){ /* zonder logo afdrukken is prima */ }
+      }
 
       // Eerst vastleggen. Lukt dat niet, dan krijgt de gebruiker geen bestand.
       const { error: logFout } = await supabaseClient.rpc('logboek_download_vastleggen', { p_logboek: actiefId, p_van: van || null, p_tot: tot || null, p_formaat: formaat, p_aantal: regels.length });
@@ -301,9 +308,12 @@
         else { const z = new JSZip(); z.file('logboek.csv', dlCsv(hoofd)); z.file('acties.csv', dlCsv(actieRijen)); dlSave(await z.generateAsync({ type:'blob' }), basis + '.zip'); }
       } else {
         w.document.open();
-        w.document.write(dlAfdrukHtml(l, regels, acties, nm, van, tot, org ? org.naam : '', huidigProfiel.voornaam + ' ' + huidigProfiel.achternaam));
+        w.document.write(dlAfdrukHtml(l, regels, acties, nm, van, tot, org ? org.naam : '', huidigProfiel.voornaam + ' ' + huidigProfiel.achternaam, logoUrl));
         w.document.close(); w.focus();
-        setTimeout(() => { try{ w.print(); }catch(e){} }, 500);
+        const druk = () => { try{ w.print(); }catch(e){} };
+        const logoEl = w.document.getElementById('plogo');
+        if(logoEl && !logoEl.complete){ logoEl.onload = () => setTimeout(druk, 150); logoEl.onerror = druk; setTimeout(druk, 3000); }
+        else setTimeout(druk, 500);
       }
     }catch(e){
       if(w) try{ w.close(); }catch(x){}
@@ -311,14 +321,15 @@
     }
   }
 
-  function dlAfdrukHtml(l, regels, acties, nm, van, tot, orgNaam, doorNaam){
+  function dlAfdrukHtml(l, regels, acties, nm, van, tot, orgNaam, doorNaam, logoUrl){
     const shift = l.soort === 'shiftverloop';
     const periode = (van ? dlDatum(van) : 'begin') + ' t/m ' + (tot ? dlDatum(tot) : 'nu');
     const css = `
       @page{ size:A4; margin:16mm 14mm; }
       *{ box-sizing:border-box; }
       body{ font-family:'Inter',Arial,sans-serif; color:#1c1d1b; font-size:11pt; margin:0; }
-      .kop{ border-bottom:2px solid #1c1d1b; padding-bottom:8px; margin-bottom:14px; }
+      .kop{ border-bottom:2px solid #1c1d1b; padding-bottom:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+      .kop img{ max-height:16mm; max-width:48mm; object-fit:contain; }
       .org{ font-size:9pt; letter-spacing:.08em; text-transform:uppercase; color:#5a5c57; }
       h1{ font-size:20pt; margin:2px 0 4px; }
       .meta{ font-size:9.5pt; color:#5a5c57; }
@@ -352,7 +363,7 @@
       }).join('');
     }
     return `<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>${esc(l.naam)} — ${esc(periode)}</title><style>${css}</style></head><body>
-      <div class="kop"><div class="org">${esc(orgNaam)}</div><h1>${esc(l.naam)}</h1><div class="meta">${shift ? 'Logboek' : 'Notulen'} · periode ${esc(periode)} · ${regels.length} ${shift ? (regels.length === 1 ? 'regel' : 'regels') : (regels.length === 1 ? 'notule' : 'notulen')}</div></div>
+      <div class="kop"><div><div class="org">${esc(orgNaam)}</div><h1>${esc(l.naam)}</h1><div class="meta">${shift ? 'Logboek' : 'Notulen'} · periode ${esc(periode)} · ${regels.length} ${shift ? (regels.length === 1 ? 'regel' : 'regels') : (regels.length === 1 ? 'notule' : 'notulen')}</div></div>${logoUrl ? `<img id="plogo" src="${esc(logoUrl)}" alt="">` : ''}</div>
       ${inhoud}
       <div class="voet">Afgedrukt door ${esc(doorNaam)} op ${esc(new Date().toLocaleString('nl-NL'))} · AppVoorVeiligheid</div>
     </body></html>`;

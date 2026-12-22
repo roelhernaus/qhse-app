@@ -512,7 +512,7 @@
 
   async function maakToolboxen(o){
     const sessies = await haalAlles(() => {
-      let q = sb().from('toolbox_sessies').select('id, aangemaakt_op, gever_id, toolbox_id, toolbox_bibliotheek(naam), toolbox_deelnemers(profiel_id, naam, aanwezig)').eq('organisatie_id', o.org);
+      let q = sb().from('toolbox_sessies').select('id, aangemaakt_op, gever_id, toolbox_id, reden, eigen_titel, reden_toelichting, toolbox_bibliotheek(naam), toolbox_deelnemers(profiel_id, naam, aanwezig, bron)').eq('organisatie_id', o.org);
       q = periodeFilter(q, 'aangemaakt_op', o); if(o.toolbox) q = q.eq('toolbox_id', o.toolbox);
       return orderDesc(q, 'aangemaakt_op');
     });
@@ -526,8 +526,11 @@
     const s1 = inScope.map(s => {
       const d = (s.toolbox_deelnemers || []).filter(x => x.aanwezig);
       const ext = d.filter(x => !x.profiel_id).length;
-      return { Datum: fmtDatum(s.aangemaakt_op), Toolbox: tbNaam(s), Gever: persoon(s.gever_id, o), Vestiging: vestNaam(vestigingVanPersoon(s.gever_id)),
-        'Aanwezig medewerkers': d.length - ext, 'Aanwezig externen': ext, 'Aanwezig totaal': d.length };
+      const r = { Datum: fmtDatum(s.aangemaakt_op), Toolbox: tbNaam(s), Reden: s.reden ? ({ incident:'Incident', aandachtsgebied:'Aandachtsgebied', klantspecifiek:'Klantspecifiek', overig:'Overig' }[s.reden] || s.reden) : '',
+        Gever: persoon(s.gever_id, o), Vestiging: vestNaam(vestigingVanPersoon(s.gever_id)),
+        'Aanwezig medewerkers': d.length - ext, 'Aanwezig externen': ext, 'Aanwezig totaal': d.length, 'Waarvan aangemeld via QR/code': d.filter(x => x.bron && x.bron !== 'giver').length };
+      if(o.metTekst){ r['Titel (blanco toolbox)'] = s.eigen_titel || ''; r['Toelichting reden'] = s.reden_toelichting || ''; }
+      return r;
     });
     const s2 = [];
     inScope.forEach(s => {

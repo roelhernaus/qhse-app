@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>Toolbox — aanmelden</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{ --bg:#f4f5f3; --card:#fff; --border:#e2e3df; --text:#1c1d1b; --soft:#5a5c57; --accent:#2f6f5e; --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468; --green-dim:#d3f1e3; --info:#e8f0f7; --info-t:#2c5878; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
+  .wrap{ max-width:520px; margin:0 auto; padding:22px 18px 60px; }
+  .merk{ font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--soft); margin-bottom:4px; }
+  h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:26px; margin:0 0 4px; line-height:1.2; }
+  .sub{ font-size:13.5px; color:var(--soft); margin-bottom:18px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:12px; }
+  label{ display:block; font-size:13px; font-weight:600; margin:14px 0 5px; }
+  label:first-child{ margin-top:0; }
+  input{ width:100%; padding:12px; border:1px solid var(--border); border-radius:10px; font-family:inherit; font-size:16px; background:#fafaf9; }
+  button{ font-family:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--border); background:var(--card); padding:13px 16px; font-size:15px; font-weight:600; width:100%; }
+  button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.klein{ width:auto; padding:7px 12px; font-size:13px; }
+  button:disabled{ opacity:.5; cursor:not-allowed; }
+  .stap + .stap{ margin-top:10px; }
+  .fout{ background:var(--red-dim); color:var(--red); font-size:13.5px; padding:11px 13px; border-radius:10px; margin-top:12px; }
+  .ok{ background:var(--green-dim); color:var(--green); font-size:15px; padding:16px; border-radius:12px; text-align:center; }
+  .ok b{ display:block; font-size:18px; margin-bottom:4px; }
+  .info{ background:var(--info); color:var(--info-t); font-size:12.5px; line-height:1.5; padding:10px 12px; border-radius:10px; margin-top:10px; }
+  .tekenvak{ border:1px dashed #9a9b96; border-radius:10px; background:#fff; position:relative; }
+  .tekenvak canvas{ width:100%; height:170px; display:block; touch-action:none; border-radius:10px; }
+  .tekenvak .plek{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#b3b4af; font-size:14px; pointer-events:none; }
+  .rij{ display:flex; gap:10px; }
+  .rij > *{ flex:1; }
+  .verborgen{ display:none !important; }
+  .meta{ font-size:12.5px; color:var(--soft); }
+  a.link{ color:var(--accent); font-size:13.5px; font-weight:600; text-decoration:underline; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="merk" id="orgNaam">Toolbox</div>
+  <div id="inhoud"><div class="meta">Laden…</div></div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ijxyikkwufmmvpfksarx.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_j2TMYgukTXBMoBW1mv_w2w_3OUxsjBo";
+  let sb = null;
+  try{ sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){ console.error(e); }
+
+  let code = '';
+  let info = null;
+  let getekend = false;     // is er echt iets getekend?
+  let tekenLengte = 0;
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function el(id){ return document.getElementById(id); }
+  function toon(html){ el('inhoud').innerHTML = html; }
+  function datumKort(d){ return new Date(d).toLocaleDateString('nl-NL'); }
+
+  const VERLOOP_TEKST = 'Je naam en handtekening worden alleen bij deze toolbox bewaard, als bewijs van aanwezigheid. De handtekening is nergens te downloaden en wordt na maximaal 2 jaar automatisch verwijderd.';
+
+  function kop(){
+    return `<h1>${esc(info.toolbox_titel)}</h1>
+      <div class="sub">${esc(datumKort(info.datum))}${info.organisatie_naam ? ' · ' + esc(info.organisatie_naam) : ''}</div>`;
+  }
+
+  async function start(){
+    if(!sb){ toon('<div class="fout">Kon de verbinding niet opzetten. Probeer het later opnieuw.</div>'); return; }
+    const p = new URLSearchParams(window.location.search);
+    code = (p.get('c') || '').trim();
+    if(!code){ toonCodeVraag(); return; }
+    await laadCode();
+  }
+
+  function toonCodeVraag(fout){
+    toon(`
+      <h1>Toolbox aanmelden</h1>
+      <div class="sub">Scan de QR-code van de toolbox met de camera van je telefoon, of vul hier de code in.</div>
+      <div class="card">
+        <label>Code</label>
+        <input type="text" id="codeInvoer" placeholder="TB-XXXX-XXXX" maxlength="16" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
+        <button class="primary" style="margin-top:12px" onclick="codeVerder()">Verder</button>
+        ${fout ? `<div class="fout">${esc(fout)}</div>` : ''}
+      </div>`);
+  }
+  function codeVerder(){
+    const v = (el('codeInvoer').value || '').trim();
+    if(!v) return;
+    code = v; laadCode();
+  }
+
+  async function laadCode(){
+    toon('<div class="meta">Laden…</div>');
+    const { data, error } = await sb.rpc('toolbox_code_info', { p_code: code });
+    if(error){ toonCodeVraag('Er ging iets mis: ' + error.message); return; }
+    info = Array.isArray(data) ? data[0] : data;
+    if(!info || info.status !== 'open'){
+      const tekst = info && info.status === 'gesloten' ? 'Deze toolbox is gesloten. Je kunt je niet meer aanmelden.'
+        : info && info.status === 'verlopen' ? 'De tijd om je aan te melden voor deze toolbox is voorbij.'
+        : 'Deze code is niet gevonden. Controleer de code of scan de QR opnieuw.';
+      toonCodeVraag(tekst);
+      return;
+    }
+    if(info.organisatie_naam) el('orgNaam').textContent = info.organisatie_naam;
+    if(info.accentkleur && /^#[0-9a-f]{3,8}$/i.test(info.accentkleur)) document.documentElement.style.setProperty('--accent', info.accentkleur);
+
+    // Al ingelogd (bijvoorbeeld in de app op deze telefoon)? Dan direct bevestigen.
+    const { data: { session } } = await sb.auth.getSession();
+    if(session){
+      const ok = await bevestigIngelogd();
+      if(ok) return;
+    }
+    toonKeuze();
+  }
+
+  function toonKeuze(melding){
+    toon(`
+      ${kop()}
+      ${melding ? `<div class="fout" style="margin-top:0; margin-bottom:12px">${esc(melding)}</div>` : ''}
+      <div class="card">
+        <div style="font-weight:600; margin-bottom:10px">Wie ben je?</div>
+        <div class="stap"><button class="primary" onclick="toonExternFormulier()">Ik ben extern of inhuur</button></div>
+        <div class="stap"><button onclick="toonLogin()">Ik ben medewerker (inloggen)</button></div>
+      </div>`);
+  }
+
+  // ---- Medewerker ----
+  async function bevestigIngelogd(){
+    const { data, error } = await sb.rpc('toolbox_code_bevestigen', { p_code: code });
+    if(error){
+      // bijvoorbeeld: ingelogd bij een andere organisatie
+      toonKeuze('Je bent ingelogd, maar deze toolbox hoort niet bij jouw organisatie of is niet meer open. Meld je aan als extern, of log in met een ander account.');
+      return true;
+    }
+    toon(`${kop()}<div class="ok"><b>✓ Je aanwezigheid is bevestigd</b>${data && data.status === 'al_aanwezig' ? 'Je stond er al bij.' : 'Bedankt!'}</div>`);
+    return true;
+  }
+  function toonLogin(fout){
+    toon(`
+      ${kop()}
+      <div class="card">
+        <label>E-mailadres</label>
+        <input type="email" id="lEmail" autocomplete="username" autocapitalize="none">
+        <label>Wachtwoord</label>
+        <input type="password" id="lWachtwoord" autocomplete="current-password" onkeydown="if(event.key==='Enter') inloggen()">
+        <button class="primary" style="margin-top:14px" id="btnLogin" onclick="inloggen()">Inloggen en bevestigen</button>
+        ${fout ? `<div class="fout">${esc(fout)}</div>` : ''}
+        <div style="margin-top:14px"><a class="link" onclick="toonKeuze()">← Terug</a></div>
+      </div>`);
+  }
+  async function inloggen(){
+    const email = el('lEmail').value.trim(), pw = el('lWachtwoord').value;
+    if(!email || !pw) return;
+    el('btnLogin').disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+    if(error){ toonLogin('Inloggen mislukt: ' + error.message); return; }
+    await bevestigIngelogd();
+  }
+
+  // ---- Extern ----
+  function toonExternFormulier(fout){
+    getekend = false; tekenLengte = 0;
+    toon(`
+      ${kop()}
+      <div class="card">
+        <div class="rij">
+          <div><label>Voornaam</label><input type="text" id="eVoor" maxlength="60" autocomplete="given-name"></div>
+          <div><label>Achternaam</label><input type="text" id="eAchter" maxlength="60" autocomplete="family-name"></div>
+        </div>
+        <label>Handtekening</label>
+        <div class="tekenvak">
+          <canvas id="tekenCanvas"></canvas>
+          <div class="plek" id="tekenPlek">Teken hier met je vinger</div>
+        </div>
+        <div style="margin-top:8px"><button class="klein" onclick="wisTekening()">Opnieuw tekenen</button></div>
+        <div class="info">${esc(VERLOOP_TEKST)}</div>
+        <button class="primary" style="margin-top:14px" id="btnExtern" onclick="meldExtern()">Aanmelden</button>
+        <div class="fout ${fout ? '' : 'verborgen'}" id="externFout">${esc(fout || '')}</div>
+        <div style="margin-top:14px"><a class="link" onclick="toonKeuze()">← Terug</a></div>
+      </div>`);
+    initCanvas();
+  }
+
+  function initCanvas(){
+    const c = el('tekenCanvas');
+    const dpr = window.devicePixelRatio || 1;
+    const breedte = c.clientWidth, hoogte = c.clientHeight;
+    c.width = Math.round(breedte * dpr); c.height = Math.round(hoogte * dpr);
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, breedte, hoogte);
+    ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+    let tekent = false, lx = 0, ly = 0;
+    const pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    c.addEventListener('pointerdown', (e) => { e.preventDefault(); tekent = true; [lx, ly] = pos(e); c.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.arc(lx, ly, 1.2, 0, 6.3); ctx.fill(); });
+    c.addEventListener('pointermove', (e) => {
+      if(!tekent) return; e.preventDefault();
+      const [x, y] = pos(e);
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke();
+      tekenLengte += Math.hypot(x - lx, y - ly); lx = x; ly = y;
+      if(tekenLengte > 40){ getekend = true; const p = el('tekenPlek'); if(p) p.style.display = 'none'; }
+    });
+    const stop = () => { tekent = false; };
+    c.addEventListener('pointerup', stop); c.addEventListener('pointercancel', stop); c.addEventListener('pointerleave', stop);
+  }
+  function wisTekening(){
+    const c = el('tekenCanvas'); const ctx = c.getContext('2d');
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.restore();
+    getekend = false; tekenLengte = 0; const p = el('tekenPlek'); if(p) p.style.display = 'flex';
+  }
+
+  async function meldExtern(){
+    const voor = el('eVoor').value.trim(), achter = el('eAchter').value.trim();
+    const fout = el('externFout');
+    const toonFout = (t) => { fout.textContent = t; fout.classList.remove('verborgen'); el('btnExtern').disabled = false; };
+    fout.classList.add('verborgen');
+    if(!voor || !achter){ toonFout('Vul je voornaam en achternaam in.'); return; }
+    if(!getekend){ toonFout('Zet je handtekening in het vak.'); return; }
+    el('btnExtern').disabled = true;
+    const png = el('tekenCanvas').toDataURL('image/png');
+    const { data, error } = await sb.rpc('toolbox_extern_aanmelden', { p_code: code, p_voornaam: voor, p_achternaam: achter, p_handtekening: png });
+    if(error){ toonFout(error.message); return; }
+    toon(`${kop()}<div class="ok"><b>✓ Je aanwezigheid is vastgelegd</b>${data === 'al_aangemeld' ? 'Je was al aangemeld.' : 'Bedankt, je kunt dit scherm sluiten.'}</div>`);
+  }
+
+  start();
+</script>
+</body>
+</html>

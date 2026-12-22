@@ -43,7 +43,12 @@
   .chip{ display:inline-block; padding:6px 12px; border:1px solid var(--border); border-radius:20px; font-size:12.5px; cursor:pointer; margin:3px 4px 0 0; }
   .chip.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
   #login-scherm{ max-width:400px; margin:80px auto; }
-  .verborgen{ display:none; }
+  .verborgen{ display:none !important; }
+  .tag.vast{ background:var(--accent-dim); color:var(--accent); }
+  .tag.reden{ background:var(--bg-info,#e8f0f7); color:var(--tekst-info,#2c5878); }
+  .overlay{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
+  .overlay .paneel{ background:var(--card); color:var(--text); border-radius:12px; padding:18px 20px; max-width:520px; width:100%; max-height:88vh; overflow:auto; }
+  .overlay h2{ font-family:'Oswald',sans-serif; font-size:20px; margin:0 0 10px; }
 </style>
 </head>
 <body>
@@ -108,6 +113,29 @@
   }
 
   let huidigProfiel = null;
+  const REDENEN = { incident:'Incident', aandachtsgebied:'Aandachtsgebied', klantspecifiek:'Klantspecifiek', overig:'Overig' };
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function sluitOverlay(){ const o = document.getElementById('overlay'); if(o) o.remove(); }
+  function toonOverlay(html){
+    sluitOverlay();
+    const d = document.createElement('div'); d.id = 'overlay'; d.className = 'overlay';
+    d.onclick = (e) => { if(e.target === d) sluitOverlay(); };
+    d.innerHTML = '<div class="paneel">' + html + '<div style="margin-top:14px; text-align:right"><button onclick="sluitOverlay()">Sluiten</button></div></div>';
+    document.body.appendChild(d);
+    return d;
+  }
+  async function bekijkHandtekening(id){
+    const { data, error } = await supabaseClient.rpc('toolbox_handtekening_ophalen', { p_deelnemer: id });
+    const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor de gever en beheer. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
+    const plek = o.querySelector('#sigPlek');
+    if(error || !data){ plek.innerHTML = '<div class="meta">Deze handtekening is niet (meer) beschikbaar.</div>'; }
+    else {
+      const img = document.createElement('img');
+      img.src = data; img.alt = 'Handtekening'; img.draggable = false;
+      img.style.cssText = 'width:100%; background:#fff; border:1px solid var(--border); border-radius:8px; pointer-events:none; user-select:none';
+      plek.appendChild(img);
+    }
+  }
   let scherm = 'lijst';
   let actiefId = null;
 
@@ -187,14 +215,25 @@
     const { data: bibliotheek, error } = await supabaseClient
       .from('toolbox_bibliotheek').select('*, groepen(naam)').order('naam');
     if(error) return '<div class="fout">Kon bibliotheek niet laden: ' + error.message + '</div>';
-    const rows = (bibliotheek||[]).map(t => `
+    const gesorteerd = (bibliotheek||[]).slice().sort((a, b) => (a.systeem_type ? 0 : 1) - (b.systeem_type ? 0 : 1));
+    const rows = gesorteerd.map(t => t.systeem_type ? `
+      <div class="card">
+        <div class="row">
+          <div>
+            <b>${esc(t.naam)}</b>
+            <span class="tag vast" style="margin-left:8px">Vast</span>
+          </div>
+          <span class="meta">Iedereen</span>
+        </div>
+        <div class="meta" style="margin-top:6px">${t.systeem_type === 'blanco' ? 'Voor toolboxen die niet in de bibliotheek staan. Door het systeem beheerd; niet te wijzigen of te verwijderen.' : 'Uitleg over toolboxen geven met de app. Door het systeem beheerd; niet te wijzigen of te verwijderen.'}</div>
+      </div>` : `
       <div class="card klikbaar" onclick="openBewerken('${t.id}')">
         <div class="row">
           <div>
-            <b>${t.naam}</b>
+            <b>${esc(t.naam)}</b>
             ${t.verplicht ? '<span class="tag verplicht" style="margin-left:8px">Verplicht</span>' : ''}
           </div>
-          <span class="meta">${t.koppeling_type === 'iedereen' ? 'Iedereen' : (t.groepen ? t.groepen.naam : 'Groep')}</span>
+          <span class="meta">${t.koppeling_type === 'iedereen' ? 'Iedereen' : (t.groepen ? esc(t.groepen.naam) : 'Groep')}</span>
         </div>
         <div class="meta" style="margin-top:6px">${t.pdf_pad ? '📄 Materiaal gekoppeld' : 'Nog geen materiaal'}</div>
       </div>`).join('') || '<div class="meta">Nog geen toolboxen.</div>';
@@ -446,7 +485,7 @@
     const datumVan = (document.getElementById('sessiesDatumVan') || {}).value || '';
     const datumTot = (document.getElementById('sessiesDatumTot') || {}).value || '';
     let query = supabaseClient
-      .from('toolbox_sessies').select('*, toolbox_bibliotheek(naam), profielen(voornaam, achternaam)').order('datum', { ascending:false }).limit(50);
+      .from('toolbox_sessies').select('*, toolbox_bibliotheek(naam, systeem_type), profielen(voornaam, achternaam)').order('datum', { ascending:false }).limit(50);
     if(datumVan) query = query.gte('datum', datumVan);
     if(datumTot) query = query.lte('datum', datumTot + 'T23:59:59');
     const { data: sessies, error } = await query;
@@ -454,10 +493,10 @@
     const rows = (sessies||[]).map(s => `
       <div class="card klikbaar" onclick="actieveSessieId='${s.id}'; scherm='sessieDetail'; render();">
         <div class="row">
-          <b>${s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '—'}</b>
+          <span><b>${esc(s.eigen_titel || (s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '—'))}</b>${s.reden ? ` <span class="tag reden" style="margin-left:6px">${esc(REDENEN[s.reden] || s.reden)}</span>` : ''}</span>
           <span class="meta">${new Date(s.datum).toLocaleDateString('nl-NL')}</span>
         </div>
-        <div class="meta" style="margin-top:4px">Gegeven door ${s.profielen ? s.profielen.voornaam + ' ' + s.profielen.achternaam : 'onbekend'}</div>
+        <div class="meta" style="margin-top:4px">Gegeven door ${s.profielen ? esc(s.profielen.voornaam + ' ' + s.profielen.achternaam) : 'onbekend'}</div>
       </div>`).join('') || '<div class="meta">Geen sessies gevonden.</div>';
     return `
       ${renderHoofdTabs()}
@@ -478,10 +517,19 @@
   }
 
   async function renderSessieDetail(){
-    const { data: s } = await supabaseClient.from('toolbox_sessies').select('*, toolbox_bibliotheek(naam)').eq('id', actieveSessieId).single();
-    const { data: deelnemers } = await supabaseClient.from('toolbox_deelnemers').select('*').eq('sessie_id', actieveSessieId);
+    const { data: s } = await supabaseClient.from('toolbox_sessies').select('*, toolbox_bibliotheek(naam, systeem_type)').eq('id', actieveSessieId).single();
+    const { data: deelnemers } = await supabaseClient.from('toolbox_deelnemers').select('*, profielen(voornaam, achternaam)').eq('sessie_id', actieveSessieId).order('aangemeld_op');
+    const vast = !!(s.toolbox_bibliotheek && s.toolbox_bibliotheek.systeem_type);
     const interneDeelnemers = (deelnemers||[]).filter(d => d.profiel_id);
-    const { data: vragen } = await supabaseClient.from('toolbox_controlevragen').select('id').eq('toolbox_id', s.toolbox_id);
+    const { data: vragen } = vast ? { data: [] } : await supabaseClient.from('toolbox_controlevragen').select('id').eq('toolbox_id', s.toolbox_id);
+    const deelnemersRows = (deelnemers||[]).map(d => {
+      const naam = d.profiel_id ? (d.profielen ? d.profielen.voornaam + ' ' + d.profielen.achternaam : '—') : (d.naam || '—');
+      const label = d.profiel_id ? (d.bron === 'code' ? '<span class="meta">(via code)</span>' : '') : '<span class="meta">(extern)</span>';
+      return `<div class="row" style="padding:7px 0; border-bottom:1px solid var(--border); font-size:13px">
+        <span>${esc(naam)} ${label}</span>
+        ${d.bron === 'extern_code' ? `<button class="ghost" style="padding:4px 9px" onclick="bekijkHandtekening('${d.id}')">✍ Handtekening</button>` : ''}
+      </div>`;
+    }).join('');
     const { data: bestaandeControles } = await supabaseClient.from('toolbox_controles').select('*').eq('sessie_id', actieveSessieId).order('aangemaakt_op', { ascending:false });
 
     const controleRows = await Promise.all((bestaandeControles||[]).map(async (c) => {
@@ -500,16 +548,19 @@
       ${renderHoofdTabs()}
       <button class="ghost" style="margin-bottom:14px" onclick="scherm='sessiesLijst'; render();">← Terug naar sessies</button>
       <div class="card">
-        <b>${s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '—'}</b>
-        <div class="meta" style="margin-top:6px">${new Date(s.datum).toLocaleDateString('nl-NL')} · ${interneDeelnemers.length} interne deelnemers</div>
-        ${(vragen||[]).length === 0 ? `
+        <b>${esc(s.eigen_titel || (s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '—'))}</b>${s.reden ? ` <span class="tag reden" style="margin-left:6px">${esc(REDENEN[s.reden] || s.reden)}</span>` : ''}
+        <div class="meta" style="margin-top:6px">${new Date(s.datum).toLocaleDateString('nl-NL')} · ${interneDeelnemers.length} interne deelnemers${(deelnemers||[]).length - interneDeelnemers.length ? ' · ' + ((deelnemers||[]).length - interneDeelnemers.length) + ' extern' : ''}</div>
+        ${s.reden_toelichting ? `<div class="meta" style="margin-top:4px">${esc(s.reden_toelichting)}</div>` : ''}
+        ${vast ? '' : (vragen||[]).length === 0 ? `
           <div class="meta" style="margin-top:10px">Deze toolbox heeft nog geen controlevragen — voeg die eerst toe bij de toolbox zelf in de Bibliotheek.</div>
         ` : `
           <button class="primary" style="margin-top:10px" onclick="verstuurControlevragen('${s.toolbox_id}')">📨 Controlevragen versturen naar deze deelnemers</button>
         `}
       </div>
-      <div class="eyebrow" style="margin-top:20px">Eerder verstuurd</div>
-      ${controleRows.join('') || '<div class="meta">Nog niets verstuurd voor deze sessie.</div>'}
+      <div class="eyebrow" style="margin-top:20px">Aanwezig</div>
+      <div class="card">${deelnemersRows || '<div class="meta">Geen deelnemers vastgelegd.</div>'}</div>
+      ${vast ? '' : `<div class="eyebrow" style="margin-top:20px">Eerder verstuurd</div>
+      ${controleRows.join('') || '<div class="meta">Nog niets verstuurd voor deze sessie.</div>'}`}
     `;
   }
 

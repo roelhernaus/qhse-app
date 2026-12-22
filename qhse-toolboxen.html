@@ -8,6 +8,7 @@
 <title>QHSE — Toolboxen</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
   :root{
     --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
@@ -37,7 +38,24 @@
   .deelnemer-rij{ display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--border); font-size:13px; }
   .deelnemer-rij:last-child{ border-bottom:none; }
   #login-scherm{ max-width:400px; margin:80px auto; }
-  .verborgen{ display:none; }
+  .verborgen{ display:none !important; }
+  .info{ background:var(--bg-info,#e8f0f7); color:var(--tekst-info,#2c5878); font-size:12.5px; line-height:1.5; padding:10px 12px; border-radius:8px; margin-top:10px; }
+  .ok{ background:var(--green-dim); color:var(--green); font-size:13px; padding:10px 12px; border-radius:8px; margin-bottom:12px; }
+  .chip{ display:inline-block; font-size:12px; padding:5px 10px; border:1px solid var(--border); border-radius:20px; background:var(--bg-soft,#fafaf9); cursor:pointer; margin:0 6px 6px 0; }
+  .keuze{ display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); cursor:pointer; }
+  .keuze:last-child{ border-bottom:none; }
+  .keuze input{ width:auto; margin-top:3px; }
+  .qr-vak{ background:#fff; padding:14px; border-radius:12px; border:1px solid var(--border); width:min(100%, 300px); margin:0 auto; }
+  .qr-vak svg{ width:100%; height:auto; display:block; }
+  .code-groot{ font-family:'Oswald',sans-serif; font-size:30px; letter-spacing:.08em; text-align:center; margin:12px 0 2px; }
+  .overlay{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
+  .overlay .paneel{ background:var(--card); color:var(--text); border-radius:12px; padding:18px 20px; max-width:520px; width:100%; max-height:88vh; overflow:auto; }
+  .overlay h2{ font-family:'Oswald',sans-serif; font-size:20px; margin:0 0 10px; }
+  .overlay p, .overlay li{ font-size:13.5px; line-height:1.55; }
+  .tag.vast{ background:var(--accent-dim); color:var(--accent); }
+  .tag.reden{ background:var(--bg-info,#e8f0f7); color:var(--tekst-info,#2c5878); }
+  .tag.open{ background:var(--green-dim); color:var(--green); }
+  .hint{ font-size:11.5px; color:var(--text-soft); margin-top:4px; }
 </style>
 </head>
 <body>
@@ -93,9 +111,36 @@
     }
   }
 
+  const BUCKET_BLANCO = 'toolbox-blanco';
+  const REDENEN = { incident:'Incident', aandachtsgebied:'Aandachtsgebied', klantspecifiek:'Klantspecifiek', overig:'Overig' };
+  const LOOPTIJDEN = [
+    ['handmatig', 'Tot ik hem sluit (maximaal 2 uur)'],
+    ['1d', '1 dag'], ['2d', '2 dagen'], ['3d', '3 dagen'], ['1w', '1 week']
+  ];
+  const VGM_TEKST = 'Een toolboxmeeting is een bijeenkomst waar leidinggevenden en medewerkers van gedachten wisselen over veiligheid, gezondheid en milieu. Deze zijn bedoeld om de communicatie tussen leidinggevenden en medewerkers te bevorderen.';
+
   let huidigProfiel = null;
-  let scherm = 'lijst'; // 'lijst' | 'geven'
-  let actieveSessie = null;
+  let orgInfo = { naam:'', logo_pad:null };
+  let scherm = 'lijst'; // 'lijst' | 'geven' | 'sessie'
+  let actieveSessie = null;   // formulier "toolbox geven"
+  let liveId = null;          // sessie die op het scherm staat
+  let liveRij = null;
+  let bibCache = {};
+  let pollTimer = null;
+  let flash = null;           // { soort:'ok'|'fout', tekst }
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function toonCode(c){ return c ? 'TB-' + c.slice(0,4) + '-' + c.slice(4) : ''; }
+  function datumKort(d){ return new Date(d).toLocaleDateString('nl-NL'); }
+  function datumTijd(iso){ return new Date(iso).toLocaleString('nl-NL', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
+  function aanmeldUrl(code){ return new URL('toolbox-aanmelden.html?c=' + encodeURIComponent(code), window.location.href).href; }
+  function qrSvg(tekst){
+    const qr = qrcode(0, 'M'); qr.addData(tekst); qr.make();
+    return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  }
+  function sessieTitel(s){ return s.eigen_titel || (s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '—'); }
+  function isOpen(s){ return !!(s && s.code && !s.gesloten_op && s.open_tot && new Date(s.open_tot) > new Date()); }
+  function kanBeheren(s){ return s && huidigProfiel && (s.gever_id === huidigProfiel.id || ['admin','kam'].includes(huidigProfiel.rol)); }
 
   async function login(){
     const email = document.getElementById('loginEmail').value.trim();
@@ -113,6 +158,7 @@
     }
   }
   async function uitloggen(){
+    stopPoll();
     await supabaseClient.auth.signOut();
     document.getElementById('app-scherm').classList.add('verborgen');
     document.getElementById('login-scherm').classList.remove('verborgen');
@@ -124,8 +170,10 @@
       .from('profielen').select('id, voornaam, achternaam, rol, organisatie_id').eq('id', user.id).single();
     if(error){ alert('Kon profiel niet laden: ' + error.message); return; }
     huidigProfiel = profiel;
-    supabaseClient.from('organisaties').select('accentkleur').eq('id', profiel.organisatie_id).single()
-      .then(({ data: kleurOrg }) => { if(kleurOrg && kleurOrg.accentkleur){ document.documentElement.style.setProperty('--accent', kleurOrg.accentkleur); } });
+    supabaseClient.from('organisaties').select('naam, accentkleur, logo_pad').eq('id', profiel.organisatie_id).single()
+      .then(({ data: o }) => {
+        if(o){ orgInfo = o; if(o.accentkleur) document.documentElement.style.setProperty('--accent', o.accentkleur); }
+      });
     document.getElementById('wieBenIk').textContent = profiel.voornaam + ' ' + profiel.achternaam + ' · ' + profiel.rol;
     document.getElementById('login-scherm').classList.add('verborgen');
     document.getElementById('app-scherm').classList.remove('verborgen');
@@ -133,7 +181,7 @@
     const params = new URLSearchParams(window.location.search);
     const vanuitLinkId = params.get('geef');
     if(vanuitLinkId){
-      await startGeven(vanuitLinkId, params.get('naam') || '');
+      await startGeven(vanuitLinkId);
       if(actieveSessie) actieveSessie.geselecteerd.add(huidigProfiel.id);
       await render();
       return;
@@ -142,52 +190,95 @@
     await render();
   }
 
+  function stopPoll(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
+
   async function render(){
+    stopPoll();
     const inhoud = document.getElementById('inhoud');
     if(scherm === 'lijst') inhoud.innerHTML = await renderLijst();
     else if(scherm === 'geven') inhoud.innerHTML = await renderGeven();
+    else if(scherm === 'sessie'){
+      inhoud.innerHTML = await renderSessie();
+      if(isOpen(liveRij)) pollTimer = setInterval(ververs, 5000);
+    }
   }
+  function naarLijst(){ actieveSessie = null; liveId = null; liveRij = null; scherm = 'lijst'; render(); }
 
+  // ---------------- Lijst ----------------
   async function renderLijst(){
     const { data: bibliotheek, error: bibFout } = await supabaseClient
       .from('toolbox_bibliotheek').select('*').order('naam');
-    if(bibFout) return '<div class="fout">Kon bibliotheek niet laden: ' + bibFout.message + '</div>';
+    if(bibFout) return '<div class="fout">Kon bibliotheek niet laden: ' + esc(bibFout.message) + '</div>';
+    bibCache = {}; (bibliotheek || []).forEach(t => { bibCache[t.id] = t; });
+    const gesorteerd = (bibliotheek || []).slice().sort((a, b) => {
+      const va = a.systeem_type ? (a.systeem_type === 'blanco' ? 0 : 1) : 2;
+      const vb = b.systeem_type ? (b.systeem_type === 'blanco' ? 0 : 1) : 2;
+      return va - vb || String(a.naam).localeCompare(String(b.naam), 'nl');
+    });
 
     const { data: sessies, error: sesFout } = await supabaseClient
-      .from('toolbox_sessies').select('*, toolbox_bibliotheek(naam), profielen(voornaam, achternaam)')
+      .from('toolbox_sessies').select('*, toolbox_bibliotheek(naam, systeem_type), profielen(voornaam, achternaam)')
       .eq('gever_id', huidigProfiel.id)
-      .order('datum', { ascending:false }).limit(15);
-    if(sesFout) return '<div class="fout">Kon geschiedenis niet laden: ' + sesFout.message + '</div>';
+      .order('datum', { ascending:false }).order('aangemaakt_op', { ascending:false }).limit(15);
+    if(sesFout) return '<div class="fout">Kon geschiedenis niet laden: ' + esc(sesFout.message) + '</div>';
 
-    const bibRows = (bibliotheek||[]).map(t => `
+    const bibRows = gesorteerd.map(t => {
+      let extra;
+      if(t.systeem_type === 'blanco') extra = `<div class="meta" style="margin-top:10px">Voor een toolbox die niet in de bibliotheek staat, bijvoorbeeld van een klant of naar aanleiding van een incident. Je kunt een eigen bestand toevoegen dat alleen jij terugziet.</div>`;
+      else if(t.systeem_type === 'instructie') extra = `<button class="ghost" style="margin-top:10px" onclick="toonUitleg()">📘 Uitleg bekijken</button>`;
+      else if(t.pdf_pad) extra = `<button class="ghost" style="margin-top:10px" onclick="bekijkMateriaal('${esc(t.pdf_pad)}')">📄 Materiaal bekijken</button>`;
+      else extra = `<div class="meta" style="margin-top:10px">Nog geen materiaal toegevoegd.</div>`;
+      return `
       <div class="card">
         <div class="row">
           <div>
-            <b>${t.naam}</b>
+            <b>${esc(t.naam)}</b>
+            ${t.systeem_type ? '<span class="tag vast" style="margin-left:8px">Vast</span>' : ''}
             ${t.verplicht ? '<span class="tag verplicht" style="margin-left:8px">Verplicht</span>' : ''}
           </div>
-          <button class="primary" onclick="startGeven('${t.id}','${t.naam.replace(/'/g,"\\'")}')">Geef deze toolbox</button>
+          <button class="primary" onclick="startGeven('${t.id}')">Geef deze toolbox</button>
         </div>
-        ${t.pdf_pad
-          ? `<button class="ghost" style="margin-top:10px" onclick="bekijkMateriaal('${t.pdf_pad}')">📄 Materiaal bekijken</button>`
-          : `<div class="meta" style="margin-top:10px">Nog geen materiaal toegevoegd.</div>`}
-      </div>`).join('') || '<div class="meta">Nog geen toolboxen aan jou toegewezen.</div>';
+        ${extra}
+      </div>`;
+    }).join('') || '<div class="meta">Nog geen toolboxen aan jou toegewezen.</div>';
 
-    const sesRows = (sessies||[]).map(s => `
-      <div class="card">
+    const sesRows = (sessies || []).map(s => `
+      <div class="card klikbaar" style="cursor:pointer" onclick="openSessie('${s.id}')">
         <div class="row">
-          <span>${s.toolbox_bibliotheek ? s.toolbox_bibliotheek.naam : '—'}</span>
-          <span class="meta">${new Date(s.datum).toLocaleDateString('nl-NL')}</span>
+          <span>${esc(sessieTitel(s))}${s.reden ? ` <span class="tag reden" style="margin-left:6px">${esc(REDENEN[s.reden] || s.reden)}</span>` : ''}${isOpen(s) ? ' <span class="tag open" style="margin-left:6px">Aanmelding open</span>' : ''}</span>
+          <span class="meta">${datumKort(s.datum)}</span>
         </div>
-        <div class="meta" style="margin-top:4px">Gegeven door ${s.profielen ? s.profielen.voornaam + ' ' + s.profielen.achternaam : '—'}</div>
+        <div class="meta" style="margin-top:4px">Gegeven door ${s.profielen ? esc(s.profielen.voornaam + ' ' + s.profielen.achternaam) : '—'}</div>
       </div>`).join('') || '<div class="meta">Nog geen sessies gegeven.</div>';
 
+    const f = flash; flash = null;
     return `
-      <div class="eyebrow" style="margin-top:4px">Bibliotheek</div>
+      ${f ? `<div class="${f.soort === 'ok' ? 'ok' : 'fout'}" style="margin-top:0">${esc(f.tekst)}</div>` : ''}
+      <div class="card">
+        <label style="margin-top:0">Heb je een code van een toolbox?</label>
+        <div class="row" style="gap:8px">
+          <input type="text" id="codeInvoer" placeholder="TB-XXXX-XXXX" maxlength="16" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" onkeydown="if(event.key==='Enter') bevestigMetCode()">
+          <button class="primary" onclick="bevestigMetCode()">Bevestig</button>
+        </div>
+        <div class="hint">Of scan de QR-code met de camera van je telefoon.</div>
+      </div>
+      <div class="eyebrow" style="margin-top:20px">Bibliotheek</div>
       ${bibRows}
       <div class="eyebrow" style="margin-top:22px">Door jou recent gegeven</div>
       ${sesRows}
     `;
+  }
+
+  async function bevestigMetCode(){
+    const inv = document.getElementById('codeInvoer');
+    const code = (inv ? inv.value : '').trim();
+    if(!code){ return; }
+    const { data, error } = await supabaseClient.rpc('toolbox_code_bevestigen', { p_code: code });
+    if(error){ flash = { soort:'fout', tekst: error.message }; }
+    else {
+      flash = { soort:'ok', tekst: (data && data.status === 'al_aanwezig' ? 'Je stond er al bij: ' : 'Aanwezigheid bevestigd: ') + (data ? data.titel : '') + (data && data.datum ? ' (' + datumKort(data.datum) + ')' : '') };
+    }
+    await render();
   }
 
   async function bekijkMateriaal(pad){
@@ -195,12 +286,78 @@
     if(error){ alert('Kon materiaal niet openen: ' + error.message); return; }
     window.open(data.signedUrl, '_blank');
   }
+  async function bekijkEigenBestand(pad){
+    const { data, error } = await supabaseClient.storage.from(BUCKET_BLANCO).createSignedUrl(pad, 300);
+    if(error){ alert('Kon het bestand niet openen: ' + error.message); return; }
+    window.open(data.signedUrl, '_blank');
+  }
 
-  async function startGeven(toolboxId, toolboxNaam){
+  function sluitOverlay(){ const o = document.getElementById('overlay'); if(o) o.remove(); }
+  function toonOverlay(html){
+    sluitOverlay();
+    const d = document.createElement('div'); d.id = 'overlay'; d.className = 'overlay';
+    d.onclick = (e) => { if(e.target === d) sluitOverlay(); };
+    d.innerHTML = '<div class="paneel">' + html + '<div style="margin-top:14px; text-align:right"><button onclick="sluitOverlay()">Sluiten</button></div></div>';
+    document.body.appendChild(d);
+    return d;
+  }
+  function toonUitleg(){
+    toonOverlay(`
+      <h2>Toolboxen geven met de app</h2>
+      <p>${esc(VGM_TEKST)}</p>
+      <ol style="padding-left:20px">
+        <li><b>Kies een toolbox</b> in de bibliotheek en tik op “Geef deze toolbox”.</li>
+        <li><b>Kies hoe je de aanwezigheid vastlegt:</b>
+          <ul style="padding-left:18px">
+            <li><b>Namen kiezen</b> — vink de aanwezige collega’s aan en voeg externen of inhuur toe met hun naam.</li>
+            <li><b>QR of code</b> — de app toont een QR-code en een code. Collega’s scannen de QR met de camera van hun telefoon, of toetsen de code in bovenaan het toolboxscherm. Daarmee bevestigen ze meteen hun aanwezigheid. Externen scannen dezelfde QR, vullen hun voor- en achternaam in en zetten hun handtekening.</li>
+            <li><b>Beide</b> — namen kiezen en tegelijk de QR openen.</li>
+          </ul>
+        </li>
+        <li><b>Kies hoe lang de aanmelding openstaat.</b> “Tot ik hem sluit” stopt na maximaal 2 uur, of eerder als jij op “Aanmelding sluiten” tikt. Een langere looptijd is alleen bedoeld voor toolboxen die over meerdere dagen worden gegeven.</li>
+        <li><b>Staat de toolbox niet in de bibliotheek?</b> Gebruik de Blanco toolbox: geef hem een titel, kies een reden (incident, aandachtsgebied, klantspecifiek of overig) en voeg eventueel een bestand toe. Alleen jij kunt dat bestand terugzien en de toolbox opnieuw geven.</li>
+      </ol>
+      <p class="meta">Handtekeningen van externen worden alleen bij de toolbox bewaard als bewijs van aanwezigheid, zijn nergens te downloaden en worden na maximaal 2 jaar automatisch verwijderd.</p>
+    `);
+  }
+
+  // ---------------- Toolbox geven ----------------
+  async function startGeven(toolboxId){
+    let t = bibCache[toolboxId];
+    if(!t){
+      const { data } = await supabaseClient.from('toolbox_bibliotheek').select('*').eq('id', toolboxId).single();
+      t = data;
+    }
+    if(!t){ alert('Toolbox niet gevonden.'); return; }
     const { data: profielen, error } = await supabaseClient
       .from('profielen').select('id, voornaam, achternaam').eq('in_dienst', true).order('achternaam');
     if(error){ alert('Kon medewerkers niet laden: ' + error.message); return; }
-    actieveSessie = { toolboxId, toolboxNaam, datum: new Date().toISOString().slice(0,10), profielen: profielen||[], geselecteerd: new Set(), extern: [] };
+
+    let eerder = [], meldingen = [];
+    if(t.systeem_type === 'blanco'){
+      const { data: ev } = await supabaseClient.from('toolbox_sessies')
+        .select('eigen_titel, reden, reden_toelichting, melding_id, bestand_pad, bestand_naam')
+        .eq('toolbox_id', t.id).eq('gever_id', huidigProfiel.id)
+        .order('aangemaakt_op', { ascending:false }).limit(30);
+      const gezien = new Set();
+      for(const r of (ev || [])){
+        const k = String(r.eigen_titel || '').toLowerCase() + '|' + r.reden;
+        if(!gezien.has(k)){ gezien.add(k); eerder.push(r); }
+        if(eerder.length >= 6) break;
+      }
+      const { data: ml } = await supabaseClient.from('meldingen')
+        .select('id, type, omschrijving, aangemaakt_op').eq('type', 'Incident')
+        .order('aangemaakt_op', { ascending:false }).limit(40);
+      meldingen = ml || [];
+    }
+    actieveSessie = {
+      toolboxId: t.id, toolboxNaam: t.naam, systeemType: t.systeem_type || null, vereistBevestiging: !!t.vereist_bevestiging,
+      datum: new Date().toISOString().slice(0, 10),
+      profielen: profielen || [], geselecteerd: new Set(), extern: [],
+      wijze: 'namen', looptijd: 'handmatig',
+      blanco: { titel:'', reden:'', toelichting:'', meldingId:'', bestand:null, hergebruik:null },
+      eerder, meldingen
+    };
     scherm = 'geven';
     await render();
   }
@@ -217,80 +374,377 @@
     document.getElementById('externeNaamInvoer').value = '';
     render();
   }
-  function verwijderExterne(i){
-    actieveSessie.extern.splice(i,1);
+  function verwijderExterne(i){ actieveSessie.extern.splice(i, 1); render(); }
+  function zetWijze(w){ actieveSessie.wijze = w; render(); }
+  function zetReden(r){ actieveSessie.blanco.reden = r; if(r !== 'incident') actieveSessie.blanco.meldingId = ''; render(); }
+  function kiesBestand(inp){
+    const f = inp.files && inp.files[0];
+    if(!f) return;
+    if(f.size > 25 * 1024 * 1024){ alert('Het bestand is te groot (maximaal 25 MB).'); inp.value = ''; return; }
+    actieveSessie.blanco.bestand = f; actieveSessie.blanco.hergebruik = null; render();
+  }
+  function wisBestand(){ actieveSessie.blanco.bestand = null; actieveSessie.blanco.hergebruik = null; render(); }
+  function vulBlancoVoor(i){
+    const r = actieveSessie.eerder[i]; if(!r) return;
+    const b = actieveSessie.blanco;
+    b.titel = r.eigen_titel || ''; b.reden = r.reden || ''; b.toelichting = r.reden_toelichting || '';
+    b.meldingId = r.melding_id || ''; b.bestand = null;
+    b.hergebruik = r.bestand_pad ? { pad: r.bestand_pad, naam: r.bestand_naam || 'bestand' } : null;
     render();
   }
 
+  function formulierGeldig(){
+    const a = actieveSessie, b = a.blanco;
+    if(a.systeemType === 'blanco'){
+      if(!b.titel.trim()) return 'Geef de toolbox een titel.';
+      if(!b.reden) return 'Kies een reden.';
+      if(b.reden === 'overig' && !b.toelichting.trim()) return 'Vul bij reden “overig” een toelichting in.';
+    }
+    if(a.wijze === 'namen' && a.geselecteerd.size + a.extern.length === 0) return 'Kies minstens één deelnemer.';
+    return null;
+  }
+
   async function renderGeven(){
-    const { toolboxNaam, datum, profielen, geselecteerd, extern } = actieveSessie;
+    const a = actieveSessie;
+    const { toolboxNaam, datum, profielen, geselecteerd, extern, wijze, blanco: b } = a;
+    const aantal = geselecteerd.size + extern.length;
+    const metNamen = wijze === 'namen' || wijze === 'beide';
+    const metCode = wijze === 'code' || wijze === 'beide';
+
     const rows = profielen.map(p => `
       <div class="deelnemer-rij">
-        <input type="checkbox" style="width:auto" ${geselecteerd.has(p.id)?'checked':''} onchange="toggleDeelnemer('${p.id}')">
-        <span>${p.voornaam} ${p.achternaam}</span>
+        <input type="checkbox" style="width:auto" ${geselecteerd.has(p.id) ? 'checked' : ''} onchange="toggleDeelnemer('${p.id}')">
+        <span>${esc(p.voornaam + ' ' + p.achternaam)}</span>
       </div>`).join('');
     const externRows = extern.map((naam, i) => `
       <div class="deelnemer-rij">
-        <span>${naam} <span class="meta">(extern)</span></span>
+        <span>${esc(naam)} <span class="meta">(extern)</span></span>
         <button class="ghost" style="margin-left:auto; padding:4px 9px;" onclick="verwijderExterne(${i})">×</button>
       </div>`).join('');
-    return `
-      <button class="ghost" style="margin-bottom:14px" onclick="scherm='lijst'; render();">← Terug</button>
+
+    let blancoHtml = '';
+    if(a.systeemType === 'blanco'){
+      const eerderHtml = a.eerder.length ? `
+        <div class="hint" style="margin:0 0 6px">Eerder door jou gegeven — tik om over te nemen:</div>
+        <div>${a.eerder.map((r, i) => `<span class="chip" onclick="vulBlancoVoor(${i})">${esc(r.eigen_titel || '—')}</span>`).join('')}</div>` : '';
+      const meldingOpties = (a.meldingen || []).map(m => `<option value="${m.id}" ${b.meldingId === m.id ? 'selected' : ''}>${esc(datumKort(m.aangemaakt_op) + ' · ' + String(m.omschrijving || '').slice(0, 60))}</option>`).join('');
+      const bestandHtml = b.bestand
+        ? `<div class="deelnemer-rij"><span>📎 ${esc(b.bestand.name)}</span><button class="ghost" style="margin-left:auto; padding:4px 9px;" onclick="wisBestand()">×</button></div>`
+        : b.hergebruik
+          ? `<div class="deelnemer-rij"><span>📎 ${esc(b.hergebruik.naam)} <span class="meta">(eerder bestand)</span></span><button class="ghost" style="margin-left:auto; padding:4px 9px;" onclick="wisBestand()">×</button></div>`
+          : `<input type="file" onchange="kiesBestand(this)" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,image/*">`;
+      blancoHtml = `
       <div class="card" style="margin-bottom:16px">
-        <b>${toolboxNaam}</b>
+        <div class="eyebrow" style="margin-top:0">Over deze toolbox</div>
+        ${eerderHtml}
+        <label>Titel van de toolbox *</label>
+        <input type="text" maxlength="120" value="${esc(b.titel)}" oninput="actieveSessie.blanco.titel=this.value" placeholder="Bijvoorbeeld: Gasleiding raken — klant X">
+        <label>Reden *</label>
+        <select onchange="zetReden(this.value)">
+          <option value="">— kies een reden —</option>
+          ${Object.entries(REDENEN).map(([k, v]) => `<option value="${k}" ${b.reden === k ? 'selected' : ''}>${v}</option>`).join('')}
+        </select>
+        <label>Toelichting${b.reden === 'overig' ? ' *' : ' (optioneel)'}</label>
+        <input type="text" maxlength="300" value="${esc(b.toelichting)}" oninput="actieveSessie.blanco.toelichting=this.value" placeholder="${b.reden === 'overig' ? 'Wat is de reden?' : 'Bijvoorbeeld de klant of het project'}">
+        ${b.reden === 'incident' ? `
+          <label>Bij welke melding hoort dit? (optioneel)</label>
+          <select onchange="actieveSessie.blanco.meldingId=this.value">
+            <option value="">— geen koppeling —</option>
+            ${meldingOpties}
+          </select>` : ''}
+        <label>Bestand (optioneel)</label>
+        ${bestandHtml}
+        <div class="hint">Alleen jij kunt dit bestand terugzien en de toolbox opnieuw geven. Het komt niet in de bibliotheek.</div>
+      </div>`;
+    }
+
+    return `
+      <button class="ghost" style="margin-bottom:14px" onclick="naarLijst()">← Terug</button>
+      <div class="card" style="margin-bottom:16px">
+        <b>${esc(toolboxNaam)}</b>
         <label>Datum</label>
-        <input type="date" id="sessieDatum" value="${datum}" onchange="actieveSessie.datum=this.value">
+        <input type="date" value="${esc(datum)}" onchange="actieveSessie.datum=this.value">
       </div>
+      ${blancoHtml}
+      <div class="card" style="margin-bottom:16px">
+        <div class="eyebrow" style="margin-top:0">Hoe leg je de aanwezigheid vast?</div>
+        <label class="keuze" style="font-weight:400; margin:0"><input type="radio" name="wijze" ${wijze === 'namen' ? 'checked' : ''} onchange="zetWijze('namen')"><span><b>Namen kiezen</b><br><span class="meta">Je vinkt zelf aan wie er waren.</span></span></label>
+        <label class="keuze" style="font-weight:400; margin:0"><input type="radio" name="wijze" ${wijze === 'code' ? 'checked' : ''} onchange="zetWijze('code')"><span><b>QR of code</b><br><span class="meta">Deelnemers melden zich zelf aan met hun telefoon. Externen vullen hun naam in en tekenen.</span></span></label>
+        <label class="keuze" style="font-weight:400; margin:0"><input type="radio" name="wijze" ${wijze === 'beide' ? 'checked' : ''} onchange="zetWijze('beide')"><span><b>Beide</b><br><span class="meta">Namen kiezen én de QR openen.</span></span></label>
+      </div>
+      ${metCode ? `
+      <div class="card" style="margin-bottom:16px">
+        <label style="margin-top:0">Hoe lang staat de aanmelding open?</label>
+        <select onchange="actieveSessie.looptijd=this.value">
+          ${LOOPTIJDEN.map(([k, v]) => `<option value="${k}" ${a.looptijd === k ? 'selected' : ''}>${v}</option>`).join('')}
+        </select>
+        <div class="info">${esc(VGM_TEKST)}</div>
+      </div>` : ''}
+      ${metNamen ? `
       <div class="card">
-        <div class="eyebrow" style="margin-top:0">Deelnemers (${geselecteerd.size + extern.length})</div>
+        <div class="eyebrow" style="margin-top:0">Deelnemers (${aantal})</div>
         ${rows}
         ${externRows}
         <div class="row" style="margin-top:10px; gap:8px">
-          <input type="text" id="externeNaamInvoer" placeholder="Naam externe/inhuur deelnemer…">
+          <input type="text" id="externeNaamInvoer" placeholder="Naam externe/inhuur deelnemer…" onkeydown="if(event.key==='Enter'){ event.preventDefault(); voegExterneToe(); }">
           <button class="ghost" onclick="voegExterneToe()">+ Toevoegen</button>
         </div>
-      </div>
+      </div>` : ''}
       <div class="row" style="margin:18px 0 30px">
-        <span class="meta">${(geselecteerd.size + extern.length) === 0 ? 'Kies minstens één deelnemer.' : 'Klaar om vast te leggen.'}</span>
-        <button class="primary" ${(geselecteerd.size + extern.length)===0 ? 'disabled' : ''} onclick="legVast()">Toolbox vastleggen</button>
+        <span class="meta">${esc(formulierGeldig() || (wijze === 'namen' ? 'Klaar om vast te leggen.' : 'Klaar om te starten.'))}</span>
+        <button class="primary" ${formulierGeldig() ? 'disabled' : ''} id="btnVastleggen" onclick="legVast()">${metCode ? 'Starten en QR tonen' : 'Toolbox vastleggen'}</button>
       </div>
       <div class="fout verborgen" id="gevenFout"></div>
     `;
   }
 
   async function legVast(){
-    const { toolboxId, datum, geselecteerd, extern } = actieveSessie;
+    const a = actieveSessie;
     const foutEl = document.getElementById('gevenFout');
+    const toonFout = (t) => { foutEl.textContent = t; foutEl.classList.remove('verborgen'); const k = document.getElementById('btnVastleggen'); if(k) k.disabled = false; };
     foutEl.classList.add('verborgen');
+    const ongeldig = formulierGeldig();
+    if(ongeldig){ toonFout(ongeldig); return; }
+    document.getElementById('btnVastleggen').disabled = true;
 
-    const { data: toolbox } = await supabaseClient.from('toolbox_bibliotheek').select('vereist_bevestiging').eq('id', toolboxId).single();
+    const metNamen = a.wijze === 'namen' || a.wijze === 'beide';
+    const metCode = a.wijze === 'code' || a.wijze === 'beide';
+    const blanco = a.systeemType === 'blanco';
+    const b = a.blanco;
 
-    const { data: sessie, error: sessieFout } = await supabaseClient
-      .from('toolbox_sessies')
-      .insert({ organisatie_id: huidigProfiel.organisatie_id, toolbox_id: toolboxId, gever_id: huidigProfiel.id, datum })
-      .select().single();
-    if(sessieFout){ foutEl.textContent = 'Vastleggen mislukt: ' + sessieFout.message; foutEl.classList.remove('verborgen'); return; }
-
-    const deelnemerRijen = [
-      ...[...geselecteerd].map(profiel_id => ({ sessie_id: sessie.id, profiel_id, aanwezig: true })),
-      ...extern.map(naam => ({ sessie_id: sessie.id, naam, aanwezig: true }))
-    ];
-    const { data: opgeslagenDeelnemers, error: deelnemersFout } = await supabaseClient.from('toolbox_deelnemers').insert(deelnemerRijen).select();
-    if(deelnemersFout){ foutEl.textContent = 'Deelnemers opslaan mislukt: ' + deelnemersFout.message; foutEl.classList.remove('verborgen'); return; }
-
-    if(toolbox && toolbox.vereist_bevestiging){
-      const interneDeelnemers = (opgeslagenDeelnemers||[]).filter(d => d.profiel_id);
-      if(interneDeelnemers.length){
-        const bevestigingRijen = interneDeelnemers.map(d => ({
-          organisatie_id: huidigProfiel.organisatie_id, deelnemer_id: d.id, profiel_id: d.profiel_id
-        }));
-        await supabaseClient.from('toolbox_bevestigingen').insert(bevestigingRijen);
+    // 1. Bestand (alleen blanco) in de eigen privé-map
+    let bestandPad = null, bestandNaam = null, nieuwBestand = false;
+    if(blanco){
+      if(b.bestand){
+        const veilig = b.bestand.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80) || 'bestand';
+        bestandPad = huidigProfiel.organisatie_id + '/' + huidigProfiel.id + '/' + crypto.randomUUID() + '-' + veilig;
+        const { error: upFout } = await supabaseClient.storage.from(BUCKET_BLANCO).upload(bestandPad, b.bestand);
+        if(upFout){ toonFout('Bestand uploaden mislukt: ' + upFout.message); return; }
+        bestandNaam = b.bestand.name; nieuwBestand = true;
+      } else if(b.hergebruik){
+        bestandPad = b.hergebruik.pad; bestandNaam = b.hergebruik.naam;
       }
     }
 
-    actieveSessie = null;
-    scherm = 'lijst';
+    // 2. Sessie
+    const rij = { organisatie_id: huidigProfiel.organisatie_id, toolbox_id: a.toolboxId, gever_id: huidigProfiel.id, datum: a.datum };
+    if(blanco){
+      rij.eigen_titel = b.titel.trim(); rij.reden = b.reden; rij.reden_toelichting = b.toelichting.trim() || null;
+      rij.melding_id = b.reden === 'incident' && b.meldingId ? b.meldingId : null;
+      rij.bestand_pad = bestandPad; rij.bestand_naam = bestandNaam;
+    }
+    const { data: sessie, error: sessieFout } = await supabaseClient.from('toolbox_sessies').insert(rij).select().single();
+    if(sessieFout){
+      if(nieuwBestand) await supabaseClient.storage.from(BUCKET_BLANCO).remove([bestandPad]);
+      toonFout('Vastleggen mislukt: ' + sessieFout.message); return;
+    }
+
+    // 3. Deelnemers op naam
+    if(metNamen){
+      const deelnemerRijen = [
+        ...[...a.geselecteerd].map(profiel_id => ({ sessie_id: sessie.id, profiel_id, aanwezig: true })),
+        ...a.extern.map(naam => ({ sessie_id: sessie.id, naam, aanwezig: true }))
+      ];
+      if(deelnemerRijen.length){
+        const { data: opgeslagen, error: deelnemersFout } = await supabaseClient.from('toolbox_deelnemers').insert(deelnemerRijen).select();
+        if(deelnemersFout){ toonFout('Deelnemers opslaan mislukt: ' + deelnemersFout.message); return; }
+        if(a.vereistBevestiging){
+          const intern = (opgeslagen || []).filter(d => d.profiel_id);
+          if(intern.length){
+            await supabaseClient.from('toolbox_bevestigingen').insert(intern.map(d => ({
+              organisatie_id: huidigProfiel.organisatie_id, deelnemer_id: d.id, profiel_id: d.profiel_id
+            })));
+          }
+        }
+      }
+    }
+
+    // 4. QR / code
+    if(metCode){
+      const { error: openFout } = await supabaseClient.rpc('toolbox_code_openen', { p_sessie: sessie.id, p_looptijd: a.looptijd });
+      liveId = sessie.id; actieveSessie = null; scherm = 'sessie';
+      if(openFout) flash = { soort:'fout', tekst: 'De toolbox is vastgelegd, maar de QR kon niet worden geopend: ' + openFout.message };
+      await render();
+      return;
+    }
+    actieveSessie = null; scherm = 'lijst';
+    flash = { soort:'ok', tekst: 'Toolbox vastgelegd.' };
     await render();
+  }
+
+  // ---------------- Sessie (QR, live lijst) ----------------
+  function openSessie(id){ liveId = id; scherm = 'sessie'; render(); }
+
+  function deelnemersHtml(lijst, s){
+    const mag = kanBeheren(s);
+    if(!lijst.length) return '<div class="meta">Nog niemand aangemeld.</div>';
+    return lijst.map(d => {
+      const naam = d.profiel_id ? (d.profielen ? d.profielen.voornaam + ' ' + d.profielen.achternaam : '—') : (d.naam || '—');
+      const label = d.profiel_id ? (d.bron === 'code' ? '<span class="meta">(via code)</span>' : '') : '<span class="meta">(extern)</span>';
+      return `<div class="deelnemer-rij">
+        <span>${esc(naam)} ${label}</span>
+        <span style="margin-left:auto; display:flex; gap:6px">
+          ${mag && d.bron === 'extern_code' ? `<button class="ghost" style="padding:4px 9px" onclick="bekijkHandtekening('${d.id}')">✍ Handtekening</button>` : ''}
+          ${mag && d.bron !== 'giver' ? `<button class="ghost" style="padding:4px 9px" title="Aanmelding verwijderen" onclick="verwijderAanmelding('${d.id}')">×</button>` : ''}
+        </span>
+      </div>`;
+    }).join('');
+  }
+
+  async function haalDeelnemers(id){
+    const { data } = await supabaseClient.from('toolbox_deelnemers')
+      .select('id, profiel_id, naam, bron, aangemeld_op, profielen(voornaam, achternaam)').eq('sessie_id', id).order('aangemeld_op');
+    return data || [];
+  }
+
+  async function renderSessie(){
+    const { data: s, error } = await supabaseClient.from('toolbox_sessies')
+      .select('*, toolbox_bibliotheek(naam, systeem_type), profielen(voornaam, achternaam)').eq('id', liveId).single();
+    if(error || !s) return '<button class="ghost" style="margin-bottom:14px" onclick="naarLijst()">← Terug</button><div class="fout">Kon de sessie niet laden.</div>';
+    liveRij = s;
+    const deelnemers = await haalDeelnemers(s.id);
+    const open = isOpen(s);
+    const beheer = kanBeheren(s);
+    const f = flash; flash = null;
+
+    let codeKaart = '';
+    if(open && beheer){
+      const url = aanmeldUrl(s.code);
+      codeKaart = `
+      <div class="card">
+        <div class="eyebrow" style="margin-top:0">Aanmelden met de telefoon</div>
+        <div class="qr-vak">${qrSvg(url)}</div>
+        <div class="code-groot">${esc(toonCode(s.code))}</div>
+        <div class="meta" style="text-align:center">Open tot ${esc(datumTijd(s.open_tot))}</div>
+        <div class="hint" style="text-align:center">Scan met de camera van je telefoon, of toets de code in bovenaan het toolboxscherm van de app.</div>
+        <div class="row" style="margin-top:14px; gap:8px; flex-wrap:wrap; justify-content:center">
+          <button onclick="drukPoster()">🖨 Poster afdrukken</button>
+          <button onclick="sluitAanmelding()">Aanmelding sluiten</button>
+        </div>
+      </div>`;
+    } else if(beheer){
+      codeKaart = `
+      <div class="card">
+        <div class="eyebrow" style="margin-top:0">${s.code ? 'Aanmelding is gesloten' : 'Aanmelden met QR of code'}</div>
+        <label>${s.code ? 'Opnieuw openen voor' : 'Hoe lang staat de aanmelding open?'}</label>
+        <select id="looptijdKeuze">${LOOPTIJDEN.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        <div class="info">${esc(VGM_TEKST)}</div>
+        <button class="primary" style="margin-top:12px" onclick="openAanmelding()">${s.code ? 'Opnieuw openen' : 'QR en code openen'}</button>
+      </div>`;
+    }
+
+    const bestand = s.bestand_pad && s.gever_id === huidigProfiel.id
+      ? `<div style="margin-top:10px"><button class="ghost" onclick="bekijkEigenBestand('${esc(s.bestand_pad)}')">📎 ${esc(s.bestand_naam || 'Bestand')} bekijken</button> <span class="hint">Alleen jij ziet dit bestand.</span></div>` : '';
+
+    return `
+      <button class="ghost" style="margin-bottom:14px" onclick="naarLijst()">← Terug</button>
+      ${f ? `<div class="${f.soort === 'ok' ? 'ok' : 'fout'}" style="margin-top:0; margin-bottom:12px">${esc(f.tekst)}</div>` : ''}
+      <div class="card">
+        <b>${esc(sessieTitel(s))}</b>${s.reden ? ` <span class="tag reden" style="margin-left:6px">${esc(REDENEN[s.reden] || s.reden)}</span>` : ''}
+        <div class="meta" style="margin-top:4px">${datumKort(s.datum)} · gegeven door ${s.profielen ? esc(s.profielen.voornaam + ' ' + s.profielen.achternaam) : '—'}</div>
+        ${s.reden_toelichting ? `<div class="meta" style="margin-top:4px">${esc(s.reden_toelichting)}</div>` : ''}
+        ${bestand}
+      </div>
+      ${codeKaart}
+      <div class="card">
+        <div class="eyebrow" style="margin-top:0">Aanwezig (<span id="sessieAantal">${deelnemers.length}</span>)</div>
+        <div id="sessieDeelnemers">${deelnemersHtml(deelnemers, s)}</div>
+        ${open ? '<div class="hint" style="margin-top:8px">Deze lijst ververst vanzelf.</div>' : ''}
+      </div>`;
+  }
+
+  async function ververs(){
+    if(scherm !== 'sessie' || !liveRij) { stopPoll(); return; }
+    if(!isOpen(liveRij)){ await render(); return; }    // looptijd verlopen
+    const lijst = await haalDeelnemers(liveRij.id);
+    const el = document.getElementById('sessieDeelnemers');
+    if(el){ el.innerHTML = deelnemersHtml(lijst, liveRij); const n = document.getElementById('sessieAantal'); if(n) n.textContent = lijst.length; }
+  }
+
+  async function openAanmelding(){
+    const keuze = document.getElementById('looptijdKeuze').value;
+    const { error } = await supabaseClient.rpc('toolbox_code_openen', { p_sessie: liveId, p_looptijd: keuze });
+    if(error){ flash = { soort:'fout', tekst: error.message }; }
+    await render();
+  }
+  async function sluitAanmelding(){
+    if(!confirm('De aanmelding sluiten? Daarna kan niemand zich meer aanmelden met deze QR of code.')) return;
+    const { error } = await supabaseClient.rpc('toolbox_code_sluiten', { p_sessie: liveId });
+    if(error){ flash = { soort:'fout', tekst: error.message }; }
+    await render();
+  }
+  async function verwijderAanmelding(id){
+    if(!confirm('Deze aanmelding verwijderen? Dit wordt vastgelegd in de audittrail.')) return;
+    const { error } = await supabaseClient.rpc('toolbox_deelnemer_verwijderen', { p_deelnemer: id });
+    if(error){ alert(error.message); return; }
+    await render();
+  }
+
+  async function bekijkHandtekening(id){
+    const { data, error } = await supabaseClient.rpc('toolbox_handtekening_ophalen', { p_deelnemer: id });
+    const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor de gever en beheer. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
+    const plek = o.querySelector('#sigPlek');
+    if(error || !data){
+      plek.innerHTML = '<div class="meta">Deze handtekening is niet (meer) beschikbaar.</div>';
+    } else {
+      const img = document.createElement('img');
+      img.src = data; img.alt = 'Handtekening'; img.draggable = false;
+      img.style.cssText = 'width:100%; background:#fff; border:1px solid var(--border); border-radius:8px; pointer-events:none; user-select:none';
+      plek.appendChild(img);
+    }
+  }
+
+  // ---------------- Poster ----------------
+  async function drukPoster(){
+    const s = liveRij;
+    if(!s || !isOpen(s)) return;
+    const w = window.open('', '_blank');
+    if(!w){ alert('Je browser blokkeert het afdrukvenster. Sta pop-ups toe voor deze pagina en probeer opnieuw.'); return; }
+    w.document.write('<p style="font-family:sans-serif">Poster wordt voorbereid…</p>');
+    let logoUrl = null;
+    if(orgInfo && orgInfo.logo_pad){
+      try{
+        const { data } = await supabaseClient.storage.from('organisatie-branding').createSignedUrl(orgInfo.logo_pad, 600);
+        if(data && data.signedUrl) logoUrl = data.signedUrl;
+      }catch(e){}
+    }
+    const accent = (orgInfo && orgInfo.accentkleur) || '#2f6f5e';
+    const html = `<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Toolbox ${esc(toonCode(s.code))}</title>
+      <style>
+        @page{ size:A4 portrait; margin:16mm; }
+        *{ box-sizing:border-box; }
+        body{ font-family:Arial,Helvetica,sans-serif; color:#1c1d1b; margin:0; text-align:center; }
+        .kop{ display:flex; align-items:center; justify-content:center; gap:14px; min-height:60px; margin-bottom:18px; }
+        .kop img{ max-height:70px; max-width:220px; }
+        .org{ font-size:15px; letter-spacing:.12em; text-transform:uppercase; color:#555; }
+        .label{ font-size:14px; color:#555; margin-top:8px; }
+        h1{ font-size:34px; margin:6px 0 4px; line-height:1.15; }
+        .sub{ font-size:15px; color:#555; margin-bottom:22px; }
+        .qr{ width:105mm; margin:0 auto; padding:5mm; border:2px solid ${esc(accent)}; border-radius:6mm; }
+        .qr svg{ width:100%; height:auto; display:block; }
+        .scan{ font-size:19px; margin:20px 0 6px; font-weight:bold; }
+        .of{ font-size:15px; color:#555; }
+        .code{ font-family:'Courier New',monospace; font-size:44px; font-weight:bold; letter-spacing:.1em; margin:6px 0 10px; }
+        .geldig{ font-size:14px; color:#555; }
+        .uitleg{ margin:26px auto 0; max-width:150mm; font-size:13px; color:#444; text-align:left; line-height:1.6; border-top:1px solid #ccc; padding-top:12px; }
+      </style></head><body>
+      <div class="kop">${logoUrl ? `<img id="plogo" src="${esc(logoUrl)}" alt="">` : ''}<div class="org">${esc(orgInfo.naam || '')}</div></div>
+      <div class="label">Toolbox</div>
+      <h1>${esc(sessieTitel(s))}</h1>
+      <div class="sub">${esc(datumKort(s.datum))}</div>
+      <div class="qr">${qrSvg(aanmeldUrl(s.code))}</div>
+      <div class="scan">Scan de QR-code met de camera van je telefoon</div>
+      <div class="of">of vul deze code in in de app:</div>
+      <div class="code">${esc(toonCode(s.code))}</div>
+      <div class="geldig">Aanmelden kan tot ${esc(datumTijd(s.open_tot))}</div>
+      <div class="uitleg"><b>Medewerkers:</b> scan de QR, of toets de code in bovenaan het toolboxscherm van de app. Je aanwezigheid wordt direct bevestigd.<br>
+      <b>Externen en inhuur:</b> scan de QR, vul je voor- en achternaam in en zet je handtekening.</div>
+      </body></html>`;
+    w.document.open(); w.document.write(html); w.document.close();
+    const druk = () => { try{ w.focus(); w.print(); }catch(e){} };
+    const img = w.document.getElementById('plogo');
+    if(img && !img.complete){ img.onload = () => setTimeout(druk, 200); img.onerror = druk; setTimeout(druk, 3000); }
+    else setTimeout(druk, 300);
   }
 
   if(supabaseClient){
