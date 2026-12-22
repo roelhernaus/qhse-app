@@ -317,7 +317,7 @@
         <li><b>Kies hoe lang de aanmelding openstaat.</b> “Tot ik hem sluit” stopt na maximaal 2 uur, of eerder als jij op “Aanmelding sluiten” tikt. Een langere looptijd is alleen bedoeld voor toolboxen die over meerdere dagen worden gegeven.</li>
         <li><b>Staat de toolbox niet in de bibliotheek?</b> Gebruik de Blanco toolbox: geef hem een titel, kies een reden (incident, aandachtsgebied, klantspecifiek of overig) en voeg eventueel een bestand toe. Alleen jij kunt dat bestand terugzien en de toolbox opnieuw geven.</li>
       </ol>
-      <p class="meta">Handtekeningen van externen worden alleen bij de toolbox bewaard als bewijs van aanwezigheid, zijn nergens te downloaden en worden na maximaal 2 jaar automatisch verwijderd.</p>
+      <p class="meta">Is een handtekening van externen ingesteld (Instellingen → Toolboxen), dan wordt die alleen bij de toolbox bewaard als bewijs van aanwezigheid, zijn nergens te downloaden en worden na maximaal 2 jaar automatisch verwijderd.</p>
     `);
   }
 
@@ -685,7 +685,7 @@
     const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor de gever en beheer. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
     const plek = o.querySelector('#sigPlek');
     if(error || !data){
-      plek.innerHTML = '<div class="meta">Deze handtekening is niet (meer) beschikbaar.</div>';
+      plek.innerHTML = '<div class="meta">Er is geen handtekening bewaard: die was niet nodig bij deze toolbox, of is na 2 jaar verwijderd.</div>';
     } else {
       const img = document.createElement('img');
       img.src = data; img.alt = 'Handtekening'; img.draggable = false;
@@ -738,7 +738,7 @@
       <div class="code">${esc(toonCode(s.code))}</div>
       <div class="geldig">Aanmelden kan tot ${esc(datumTijd(s.open_tot))}</div>
       <div class="uitleg"><b>Medewerkers:</b> scan de QR, of toets de code in bovenaan het toolboxscherm van de app. Je aanwezigheid wordt direct bevestigd.<br>
-      <b>Externen en inhuur:</b> scan de QR, vul je voor- en achternaam in en zet je handtekening.</div>
+      <b>Externen en inhuur:</b> scan de QR, vul je voor- en achternaam in en zet, als jullie organisatie dat vraagt, je handtekening.</div>
       </body></html>`;
     w.document.open(); w.document.write(html); w.document.close();
     const druk = () => { try{ w.focus(); w.print(); }catch(e){} };

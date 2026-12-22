@@ -138,6 +138,16 @@
     <div class="meta" style="margin-top:6px">Geldt voor iedereen binnen de organisatie. Bij inloggen wordt gecontroleerd of iemands wachtwoord ouder is dan deze termijn — zo ja, dan moet diegene eerst een nieuw wachtwoord instellen.</div>
   </div>
 
+  <div class="eyebrow">Toolboxen</div>
+  <div class="card">
+    <label style="display:flex; align-items:flex-start; gap:8px; margin-top:0; font-weight:600;">
+      <input type="checkbox" id="toolboxExternHandtekening" style="width:auto; margin-top:3px" onchange="opslaanToolboxHandtekening()">
+      <span>Externen en inhuur zetten een handtekening bij een toolbox</span>
+    </label>
+    <div class="meta" style="margin-top:6px">Aan: externen vullen hun naam in en tekenen op hun telefoon. Uit: alleen voor- en achternaam. De handtekening wordt alleen bij de toolbox bewaard, is nergens te downloaden en wordt na maximaal 2 jaar automatisch verwijderd. Of een handtekening nodig is (bijvoorbeeld door de AVG of jullie bedrijfsbeleid), bepaalt jullie organisatie. De wijziging geldt direct voor alle toolbox-aanmeldingen vanaf nu.</div>
+    <div class="fout verborgen" id="toolboxHtFout" style="margin-top:8px"></div>
+  </div>
+
   <div class="eyebrow">Data exporteren</div>
   <div class="card">
     <div class="meta" style="margin-bottom:10px">Kies zelf welke gegevens je wilt exporteren, voor welke periode en vestiging, in Excel of CSV. Standaard zonder namen en zonder vrije tekst. Elke export wordt vastgelegd in de audittrail.</div>
@@ -371,6 +381,7 @@
     document.getElementById('deltaPKaart').style.display = deltaPBeschikbaar ? '' : 'none';
     await laadMail(org);
     document.getElementById('wachtwoordInterval').value = org.wachtwoord_interval_maanden || '';
+    document.getElementById('toolboxExternHandtekening').checked = org.toolbox_extern_handtekening !== false;
     document.getElementById('taalNl').classList.toggle('actief', (org.taal || 'nl') === 'nl');
     document.getElementById('taalEn').classList.toggle('actief', org.taal === 'en');
     document.getElementById('streefWpi').value = org.wpi_streefaantal_per_jaar ?? 12;
@@ -646,6 +657,19 @@
       }
     }
     renderModuleVinkjes(huidigeOrganisatie.uitgeschakelde_modules || []);
+  }
+
+  async function opslaanToolboxHandtekening(){
+    const vak = document.getElementById('toolboxExternHandtekening');
+    const foutEl = document.getElementById('toolboxHtFout');
+    foutEl.classList.add('verborgen');
+    const { error } = await supabaseClient.from('organisaties').update({ toolbox_extern_handtekening: vak.checked }).eq('id', huidigeOrganisatie.id);
+    if(error){
+      vak.checked = !vak.checked;
+      foutEl.textContent = 'Opslaan mislukt: ' + error.message + (/toolbox_extern_handtekening/.test(error.message) ? ' (draai eerst migratie 116)' : '');
+      foutEl.classList.remove('verborgen'); return;
+    }
+    huidigeOrganisatie.toolbox_extern_handtekening = vak.checked;
   }
 
   async function opslaanWachtwoordInterval(){

@@ -63,6 +63,10 @@
 
   const VERLOOP_TEKST = 'Je naam en handtekening worden alleen bij deze toolbox bewaard, als bewijs van aanwezigheid. De handtekening is nergens te downloaden en wordt na maximaal 2 jaar automatisch verwijderd.';
 
+  const VERLOOP_TEKST_ZONDER = 'Je naam wordt alleen bij deze toolbox bewaard, als bewijs van aanwezigheid.';
+  // Of een handtekening nodig is, bepaalt de organisatie. Ontbreekt de gegevens (oude database): wel vragen.
+  function metHandtekening(){ return !info || info.handtekening_vereist !== false; }
+
   function kop(){
     return `<h1>${esc(info.toolbox_titel)}</h1>
       <div class="sub">${esc(datumKort(info.datum))}${info.organisatie_naam ? ' · ' + esc(info.organisatie_naam) : ''}</div>`;
@@ -171,18 +175,18 @@
           <div><label>Voornaam</label><input type="text" id="eVoor" maxlength="60" autocomplete="given-name"></div>
           <div><label>Achternaam</label><input type="text" id="eAchter" maxlength="60" autocomplete="family-name"></div>
         </div>
-        <label>Handtekening</label>
+        ${metHandtekening() ? `<label>Handtekening</label>
         <div class="tekenvak">
           <canvas id="tekenCanvas"></canvas>
           <div class="plek" id="tekenPlek">Teken hier met je vinger</div>
         </div>
         <div style="margin-top:8px"><button class="klein" onclick="wisTekening()">Opnieuw tekenen</button></div>
-        <div class="info">${esc(VERLOOP_TEKST)}</div>
+        <div class="info">${esc(VERLOOP_TEKST)}</div>` : `<div class="info">${esc(VERLOOP_TEKST_ZONDER)}</div>`}
         <button class="primary" style="margin-top:14px" id="btnExtern" onclick="meldExtern()">Aanmelden</button>
         <div class="fout ${fout ? '' : 'verborgen'}" id="externFout">${esc(fout || '')}</div>
         <div style="margin-top:14px"><a class="link" onclick="toonKeuze()">← Terug</a></div>
       </div>`);
-    initCanvas();
+    if(metHandtekening()) initCanvas();
   }
 
   function initCanvas(){
@@ -219,9 +223,9 @@
     const toonFout = (t) => { fout.textContent = t; fout.classList.remove('verborgen'); el('btnExtern').disabled = false; };
     fout.classList.add('verborgen');
     if(!voor || !achter){ toonFout('Vul je voornaam en achternaam in.'); return; }
-    if(!getekend){ toonFout('Zet je handtekening in het vak.'); return; }
+    if(metHandtekening() && !getekend){ toonFout('Zet je handtekening in het vak.'); return; }
     el('btnExtern').disabled = true;
-    const png = el('tekenCanvas').toDataURL('image/png');
+    const png = metHandtekening() ? el('tekenCanvas').toDataURL('image/png') : null;
     const { data, error } = await sb.rpc('toolbox_extern_aanmelden', { p_code: code, p_voornaam: voor, p_achternaam: achter, p_handtekening: png });
     if(error){ toonFout(error.message); return; }
     toon(`${kop()}<div class="ok"><b>✓ Je aanwezigheid is vastgelegd</b>${data === 'al_aangemeld' ? 'Je was al aangemeld.' : 'Bedankt, je kunt dit scherm sluiten.'}</div>`);

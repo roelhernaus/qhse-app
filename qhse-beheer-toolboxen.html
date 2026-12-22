@@ -128,7 +128,7 @@
     const { data, error } = await supabaseClient.rpc('toolbox_handtekening_ophalen', { p_deelnemer: id });
     const o = toonOverlay('<h2>Handtekening</h2><div id="sigPlek"></div><p class="meta" style="margin-top:10px">Alleen zichtbaar voor de gever en beheer. Niet te downloaden. Wordt na maximaal 2 jaar automatisch gewist.</p>');
     const plek = o.querySelector('#sigPlek');
-    if(error || !data){ plek.innerHTML = '<div class="meta">Deze handtekening is niet (meer) beschikbaar.</div>'; }
+    if(error || !data){ plek.innerHTML = '<div class="meta">Er is geen handtekening bewaard: die was niet nodig bij deze toolbox, of is na 2 jaar verwijderd.</div>'; }
     else {
       const img = document.createElement('img');
       img.src = data; img.alt = 'Handtekening'; img.draggable = false;
