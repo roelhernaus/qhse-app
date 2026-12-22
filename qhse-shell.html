@@ -798,13 +798,9 @@
     const { data: toolboxen } = await supabaseClient.from('toolbox_bibliotheek').select('*').eq('verplicht', true);
     for(const tb of (toolboxen||[])){
       if(!(await bentIkToegewezenShell(tb.koppeling_type, tb.koppeling_groep_id))) continue;
-      const { data: sessies } = await supabaseClient.from('toolbox_sessies').select('id').eq('toolbox_id', tb.id);
-      const sessieIds = (sessies||[]).map(s=>s.id);
-      let gedaan = false;
-      if(sessieIds.length){
-        const { data: deelname } = await supabaseClient.from('toolbox_deelnemers').select('id').in('sessie_id', sessieIds).eq('profiel_id', huidigProfielId).limit(1);
-        gedaan = !!(deelname && deelname.length);
-      }
+      const { data: deelname } = await supabaseClient.from('toolbox_deelnemers').select('id, toolbox_sessies!inner(toolbox_id)')
+        .eq('toolbox_sessies.toolbox_id', tb.id).eq('profiel_id', huidigProfielId).limit(1);
+      const gedaan = !!(deelname && deelname.length);
       if(!gedaan) aantal++;
     }
 

@@ -300,17 +300,22 @@
 
   async function berekenToolboxen(){
     const { data: verplichte } = await supabaseClient.from('toolbox_bibliotheek').select('*').eq('verplicht', true);
-    if(!verplichte || !verplichte.length) return { percentage:0, teller:0, noemer:0, detail:[] };
+    if(!verplichte || !verplichte.length) return { percentage:0, teller:0, noemer:0, detail:[], geenVerplicht:true };
     const perPersoon = {}; // id -> { gedaan: n, verplicht: n }
     for(const tb of verplichte){
       const ids = await toegewezenIds(tb.koppeling_type, tb.koppeling_groep_id);
       if(!ids.length) continue;
-      const { data: sessies } = await supabaseClient.from('toolbox_sessies').select('id').eq('toolbox_id', tb.id);
-      const sessieIds = (sessies||[]).map(s=>s.id);
-      let deelnemerIds = new Set();
-      if(sessieIds.length){
-        const { data: deelnemers } = await supabaseClient.from('toolbox_deelnemers').select('profiel_id').in('sessie_id', sessieIds);
-        (deelnemers||[]).forEach(d => { if(d.profiel_id) deelnemerIds.add(d.profiel_id); });
+      // Alle deelnames aan deze toolbox, via een koppeling met de sessies (geen lange lijst sessie-id's in de URL,
+      // en per pagina van 1000 zodat er niets wordt afgekapt).
+      const deelnemerIds = new Set();
+      for(let van = 0; ; van += 1000){
+        const { data: deelnemers, error } = await supabaseClient.from('toolbox_deelnemers')
+          .select('id, profiel_id, toolbox_sessies!inner(toolbox_id)')
+          .eq('toolbox_sessies.toolbox_id', tb.id).not('profiel_id', 'is', null)
+          .order('id').range(van, van + 999);
+        if(error){ console.error('Toolbox-deelnames laden mislukt:', error.message); break; }
+        (deelnemers||[]).forEach(d => deelnemerIds.add(d.profiel_id));
+        if(!deelnemers || deelnemers.length < 1000) break;
       }
       ids.forEach(id => {
         if(!perPersoon[id]) perPersoon[id] = { verplicht:0, gedaan:0 };
@@ -545,7 +550,7 @@
     const donuts = [
       { key:'wpi', titel:'WPI', sub:`${wpi.teller}/${wpi.noemer} (streefaantal)`, data:wpi },
       { key:'mbb', titel:'MBB', sub:`${mbb.teller}/${mbb.noemer} (streefaantal)`, data:mbb },
-      { key:'toolboxen', titel:'Toolboxen', sub:`${toolboxen.teller}/${toolboxen.noemer} verplichte deelnames`, data:toolboxen },
+      { key:'toolboxen', titel:'Toolboxen', sub: toolboxen.geenVerplicht ? 'Geen verplichte toolboxen ingesteld' : `${toolboxen.teller}/${toolboxen.noemer} verplichte deelnames`, data:toolboxen },
       { key:'opleidingen', titel:'Opleidingen', sub:`${opleidingen.teller}/${opleidingen.noemer} behaald`, data:opleidingen },
       { key:'keuringen', titel:'Keuringen', sub:`${keuringen.teller}/${keuringen.noemer} arbeidsmiddelen geldig`, data:keuringen },
     ];
@@ -627,7 +632,6 @@
       </div>
     `;
     await vulComplianceFilters();
-    await vulMeldingFilters();
   }
 
   function toonDetail(key, titel){
