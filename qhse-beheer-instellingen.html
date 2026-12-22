@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="thema.js"></script>
 <link rel="icon" type="image/png" href="favicon.png">
 <title>QHSE — Instellingen</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -21,13 +22,13 @@
   h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
   .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; }
   .whoami{ font-size:12.5px; color:var(--text-soft); }
-  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:9px 14px; font-size:13px; font-weight:600; }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); padding:9px 14px; font-size:13px; font-weight:600; }
   button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
   .tabs{ display:flex; gap:8px; }
-  .tab{ padding:8px 16px; border-radius:20px; border:1px solid var(--border); background:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+  .tab{ padding:8px 16px; border-radius:20px; border:1px solid var(--border); background:var(--card); font-size:13px; font-weight:600; cursor:pointer; }
   .tab.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
   button.ghost{ background:transparent; }
-  input{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:#fafaf9; }
+  input{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:var(--bg-soft,#fafaf9); }
   label{ display:block; font-size:12.5px; font-weight:600; margin:12px 0 5px; }
   label:first-of-type{ margin-top:0; }
   .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 20px; margin-bottom:14px; }
@@ -41,7 +42,7 @@
   .rol-rij:last-child{ border-bottom:none; }
   .rol-naam{ font-weight:600; font-size:13.5px; }
   .rol-uitleg{ font-size:12.5px; color:var(--text-soft); margin-top:2px; }
-  .rol-vergrendeld{ font-size:11px; color:var(--text-soft); background:#eee; padding:2px 8px; border-radius:10px; }
+  .rol-vergrendeld{ font-size:11px; color:var(--text-soft); background:var(--bg-track,#eee); padding:2px 8px; border-radius:10px; }
   .callout{ background:var(--amber-dim); color:var(--amber); font-size:12.5px; padding:12px 14px; border-radius:8px; margin-bottom:16px; line-height:1.5; }
   #logoPreview{ width:60px; height:60px; border-radius:10px; object-fit:cover; border:1px solid var(--border); }
 </style>
@@ -164,7 +165,7 @@
   <div class="card" id="mailKaart" style="display:none">
     <div class="meta" style="margin-bottom:10px">Bepaal wie een e-mail krijgt bij welke gebeurtenis. Alles staat standaard uit. Een mail bevat bewust weinig inhoud (geen namen of letseldetails), alleen wat nodig is om de app te openen. Anonieme meldingen leveren nooit een mail aan de melder op.</div>
     <div class="meta" id="mailRouteTekst" style="margin-bottom:12px"></div>
-    <div id="mailAkkoordBlok" style="display:none; border:1px solid var(--lijn, #ddd); border-radius:10px; padding:14px; margin-bottom:12px">
+    <div id="mailAkkoordBlok" style="display:none; border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px">
       <div style="font-weight:600; margin-bottom:6px">Voorwaarden voor e-mailmeldingen</div>
       <div class="meta" style="margin-bottom:8px">Lees dit voordat je e-mailmeldingen inschakelt. Zonder akkoord wordt er geen enkele e-mail verstuurd.</div>
       <ul id="mailVoorwaardenLijst" style="margin:0 0 10px 18px; padding:0; font-size:13.5px; line-height:1.5"></ul>

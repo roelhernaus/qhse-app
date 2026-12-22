@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="thema.js"></script>
 <link rel="icon" type="image/png" href="favicon.png">
 <title>QHSE — Compliance</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -20,17 +21,17 @@
   h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
   .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; }
   .whoami{ font-size:12.5px; color:var(--text-soft); }
-  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:9px 14px; font-size:13px; font-weight:600; }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); padding:9px 14px; font-size:13px; font-weight:600; }
   button.ghost{ background:transparent; }
   .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
   #login-scherm{ max-width:400px; margin:80px auto; }
   .verborgen{ display:none; }
   label{ display:block; font-size:12.5px; font-weight:600; margin:0 0 5px; }
-  input{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:#fafaf9; }
+  input{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:var(--bg-soft,#fafaf9); }
   button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
   .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
   .donut-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px; margin-bottom:24px; }
-  .chip{ display:inline-block; font-size:12px; font-weight:600; padding:5px 11px; border-radius:20px; background:#eee; margin:3px 4px 0 0; cursor:pointer; }
+  .chip{ display:inline-block; font-size:12px; font-weight:600; padding:5px 11px; border-radius:20px; background:var(--bg-track,#eee); margin:3px 4px 0 0; cursor:pointer; }
   .chip.actief{ background:var(--accent-dim); color:var(--accent); }
   .donut-kaart{ text-align:center; }
   .donut-titel{ font-family:'Oswald',sans-serif; font-weight:600; font-size:14px; margin-top:10px; }
@@ -454,7 +455,7 @@
         .ilike('naam', `%${tekst}%`).order('naam').limit(8);
       const nieuw = (gevonden||[]).filter(l => !gekozenLocaties.has(l.id));
       resultatenEl.innerHTML = `
-        <div style="position:absolute; top:2px; left:0; right:0; background:#fff; border:1px solid var(--border); border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.08); z-index:10; max-height:220px; overflow-y:auto;">
+        <div style="position:absolute; top:2px; left:0; right:0; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.08); z-index:10; max-height:220px; overflow-y:auto;">
           ${nieuw.map(l => `<div class="klikbaar" style="padding:9px 12px; font-size:13px;" onclick="voegCLocatieToe('${l.id}')">${l.naam}</div>`).join('') || '<div class="meta" style="padding:9px 12px;">Niemand gevonden.</div>'}
         </div>`;
     }, 250);
@@ -594,7 +595,7 @@
               return `
                 <div class="klikbaar" style="margin-bottom:8px" onclick="naarIncidentenMetFilter('${c.naam.replace(/'/g,"\\'")}')">
                   <div class="row" style="margin-bottom:2px"><span style="font-size:12.5px">${c.naam}</span><span class="meta">${c.aantal}</span></div>
-                  <div style="background:#eee; border-radius:6px; height:8px; overflow:hidden;">
+                  <div style="background:var(--bg-track,#eee); border-radius:6px; height:8px; overflow:hidden;">
                     <div style="background:var(--accent); height:100%; width:${breedte}%;"></div>
                   </div>
                 </div>`;

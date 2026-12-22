@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="thema.js"></script>
 <link rel="icon" type="image/png" href="favicon.png">
 <title>QHSE — Incidenten</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -22,30 +23,30 @@
   .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; }
   .whoami{ font-size:12.5px; color:var(--text-soft); }
   .tabs{ display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
-  .tab{ padding:7px 14px; border-radius:20px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .tab{ padding:7px 14px; border-radius:20px; border:1px solid var(--border); background:var(--card); font-size:12.5px; font-weight:600; cursor:pointer; }
   .tab.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
-  .chip{ display:inline-block; font-size:12px; font-weight:600; padding:5px 11px; border-radius:20px; background:#eee; margin:3px 4px 0 0; cursor:pointer; }
+  .chip{ display:inline-block; font-size:12px; font-weight:600; padding:5px 11px; border-radius:20px; background:var(--bg-track,#eee); margin:3px 4px 0 0; cursor:pointer; }
   .chip.actief{ background:var(--accent-dim); color:var(--accent); }
-  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:9px 14px; font-size:13px; font-weight:600; }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); padding:9px 14px; font-size:13px; font-weight:600; }
   button.ghost{ background:transparent; }
   button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
   .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:10px; }
   .klikbaar{ cursor:pointer; }
   .row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:#eee; }
+  .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:var(--bg-track,#eee); }
   .status{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; }
   .status.Afgehandeld{ background:var(--green-dim); color:var(--green); }
   .status.In-behandeling{ background:var(--amber-dim); color:var(--amber); }
   .meta{ font-size:12px; color:var(--text-soft); }
   .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
   .melding{ background:var(--green-dim); color:var(--green); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
-  .waarschuwing{ background:#fbf0e2; color:#8a5416; font-size:13px; padding:10px 12px; border-radius:8px; }
-  .info-signaal{ background:#e8f0f7; color:#2c5878; font-size:12.5px; padding:9px 12px; border-radius:8px; }
+  .waarschuwing{ background:var(--bg-warn,#fbf0e2); color:var(--tekst-warn,#8a5416); font-size:13px; padding:10px 12px; border-radius:8px; }
+  .info-signaal{ background:var(--bg-info,#e8f0f7); color:var(--tekst-info,#2c5878); font-size:12.5px; padding:9px 12px; border-radius:8px; }
   #login-scherm{ max-width:400px; margin:80px auto; }
   .verborgen{ display:none; }
   label{ display:block; font-size:12.5px; font-weight:600; margin:12px 0 5px; }
   label:first-of-type{ margin-top:0; }
-  input, select, textarea{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:#fafaf9; }
+  input, select, textarea{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:var(--bg-soft,#fafaf9); }
   .logboek-entry{ border-left:2px solid var(--accent); padding:6px 0 6px 12px; margin-bottom:8px; }
 </style>
 </head>

@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="thema.js"></script>
 <link rel="icon" type="image/png" href="favicon.png">
 <title>QHSE — Beheer Gevaarlijke Stoffen</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -21,19 +22,19 @@
   .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; }
   .whoami{ font-size:12.5px; color:var(--text-soft); }
   .tabs{ display:flex; gap:8px; margin-bottom:16px; }
-  .tab{ padding:7px 14px; border-radius:20px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .tab{ padding:7px 14px; border-radius:20px; border:1px solid var(--border); background:var(--card); font-size:12.5px; font-weight:600; cursor:pointer; }
   .tab.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
-  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:9px 14px; font-size:13px; font-weight:600; }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); padding:9px 14px; font-size:13px; font-weight:600; }
   button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
   button.ghost{ background:transparent; }
-  input, select{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:#fafaf9; }
+  input, select{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:var(--bg-soft,#fafaf9); }
   label{ display:block; font-size:12.5px; font-weight:600; margin:12px 0 5px; }
   label:first-of-type{ margin-top:0; }
   .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:10px; }
   .card.klikbaar{ cursor:pointer; }
   .card.klikbaar:hover{ border-color:var(--accent); }
   .row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:#eee; }
+  .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:var(--bg-track,#eee); }
   .tag.cmr{ background:var(--red-dim); color:var(--red); }
   .meta{ font-size:12px; color:var(--text-soft); }
   .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }

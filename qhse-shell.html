@@ -7,6 +7,7 @@
 <title>AppVoorVeiligheid — QHSE-systeem</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="thema.js"></script>
 <style>
   :root{
     --bg:#f4f5f3; --bg-card:#ffffff; --border:#e2e3df; --text-primary:#1c1d1b; --text-secondary:#5a5c57; --text-tertiary:#9a9c96;
@@ -558,10 +559,26 @@
     toonDashboard();
   }
 
-  function wisselThema(){
-    document.body.classList.toggle('donker');
-    document.getElementById('themeIcon').textContent = document.body.classList.contains('donker') ? '☾' : '☀';
+  function pasShellThema(){
+    const keuze = window.AVVThema ? window.AVVThema.keuze() : 'licht';
+    const donker = window.AVVThema ? window.AVVThema.isDonker() : false;
+    document.body.classList.toggle('donker', donker);
+    const ic = document.getElementById('themeIcon');
+    if(ic){
+      ic.textContent = keuze === 'auto' ? '◐' : (donker ? '☾' : '☀');
+      ic.title = keuze === 'auto' ? 'Thema: automatisch (volgt je apparaat)' : (donker ? 'Thema: donker' : 'Thema: licht');
+    }
   }
+  function wisselThema(){
+    if(!window.AVVThema) return;
+    const volgende = { licht:'donker', donker:'auto', auto:'licht' }[window.AVVThema.keuze()] || 'donker';
+    window.AVVThema.zet(volgende);
+    pasShellThema();
+  }
+  window.addEventListener('storage', e => { if(e.key === 'avv_thema' || e.key === null) pasShellThema(); });
+  try{
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pasShellThema);
+  }catch(e){}
 
   async function login(){
     const email = document.getElementById('loginEmail').value.trim();
@@ -890,6 +907,7 @@
   }
 
   leesWeergave();
+  pasShellThema();
 
   if(supabaseClient){
     supabaseClient.auth.getSession().then(({ data:{ session } }) => {

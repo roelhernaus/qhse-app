@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="thema.js"></script>
 <link rel="icon" type="image/png" href="favicon.png">
 <title>QHSE — WPI &amp; MBB</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -20,13 +21,13 @@
   h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:24px; margin:0; }
   .topbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; }
   .whoami{ font-size:12.5px; color:var(--text-soft); }
-  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#fff; padding:9px 14px; font-size:13px; font-weight:600; }
+  button{ font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); padding:9px 14px; font-size:13px; font-weight:600; }
   button.ghost{ background:transparent; }
   button.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
   .card{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:10px; }
   .klikbaar{ cursor:pointer; }
   .row{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:#eee; }
+  .tag{ display:inline-block; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:var(--bg-track,#eee); }
   .meta{ font-size:12px; color:var(--text-soft); }
   .fout{ background:var(--red-dim); color:var(--red); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
   .melding{ background:var(--green-dim); color:var(--green); font-size:13px; padding:10px 12px; border-radius:8px; margin-top:12px; }
@@ -34,11 +35,11 @@
   .verborgen{ display:none; }
   label{ display:block; font-size:12.5px; font-weight:600; margin:12px 0 5px; }
   label:first-of-type{ margin-top:0; }
-  input, select, textarea{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:#fafaf9; }
+  input, select, textarea{ width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-family:'Inter',sans-serif; font-size:13.5px; background:var(--bg-soft,#fafaf9); }
   .tabs{ display:flex; gap:8px; margin-bottom:16px; }
-  .tab{ padding:8px 16px; border-radius:20px; border:1px solid var(--border); background:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+  .tab{ padding:8px 16px; border-radius:20px; border:1px solid var(--border); background:var(--card); font-size:13px; font-weight:600; cursor:pointer; }
   .tab.actief{ background:var(--accent); color:#fff; border-color:var(--accent); }
-  .chip{ display:inline-block; font-size:12px; font-weight:600; padding:5px 11px; border-radius:20px; background:#eee; margin:3px 4px 0 0; cursor:pointer; }
+  .chip{ display:inline-block; font-size:12px; font-weight:600; padding:5px 11px; border-radius:20px; background:var(--bg-track,#eee); margin:3px 4px 0 0; cursor:pointer; }
   .chip.actief{ background:var(--accent-dim); color:var(--accent); }
 </style>
 </head>
@@ -233,9 +234,9 @@
       const lopend = vcaJaar === huidigJaar && m === huidigeMaand;
       const n = r ? r.aantal : 0;
       let stijl = 'background:var(--green-dim); color:var(--green);';
-      if(n === 0) stijl = toekomst ? 'background:#f3f2ef; color:#b8b5ae;' : lopend ? 'background:var(--amber-dim); color:var(--amber);' : 'background:var(--red-dim); color:var(--red);';
+      if(n === 0) stijl = toekomst ? 'background:var(--bg-soft,#f3f2ef); color:var(--text-soft,#b8b5ae);' : lopend ? 'background:var(--amber-dim); color:var(--amber);' : 'background:var(--red-dim); color:var(--red);';
       const titel = n > 0 ? 'Uitgevoerd door: ' + (r.uitvoerders || '—') + (r.opdrachtgevers ? ' · in opdracht van: ' + r.opdrachtgevers : '') : '';
-      return `<td title="${escV(titel)}" style="${stijl} text-align:center; font-weight:600; padding:5px 0; border:2px solid #fff; border-radius:6px; font-size:12px">${toekomst ? '' : n}</td>`;
+      return `<td title="${escV(titel)}" style="${stijl} text-align:center; font-weight:600; padding:5px 0; border:2px solid var(--card); border-radius:6px; font-size:12px">${toekomst ? '' : n}</td>`;
     };
     const rijen = [...perLocatie.values()].map(l => `
       <tr>
