@@ -37,6 +37,15 @@
     pas: pas
   };
 
+  // Ruimte onderaan: op telefoons valt anders tekst of een knop onder de onderrand of de onderbalk.
+  // Niet voor de shell zelf en het oude beheerdersdashboard (die beheren hun eigen hoogte).
+  var eigenHoogte = /qhse-shell\.html|qhse-beheerdersdashboard\.html/.test(location.pathname);
+  var witruimte = eigenHoogte ? '' : [
+    'body{ box-sizing:border-box; padding-bottom:calc(40px + env(safe-area-inset-bottom)); }',
+    '.overlay{ padding-bottom:calc(20px + env(safe-area-inset-bottom)); }',
+    '.overlay .paneel{ max-height:min(88vh, calc(100dvh - 40px)); }'
+  ].join('\n');
+
   var css = [
     /* extra tinten die in licht gelijk blijven aan de oude vaste kleuren */
     ':root{ --bg-soft:#fafaf9; --bg-track:#eeeeee; --bg-hover:#f7f8f6; --bg-warn:#fbf0e2; --tekst-warn:#8a5416; --bg-info:#e8f0f7; --tekst-info:#2c5878; }',
@@ -53,7 +62,7 @@
     '}',
     'html.donker input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]):not([type=color]), html.donker select, html.donker textarea{ background-color:var(--bg); color:var(--text); border-color:var(--border); }',
     'html.donker input::placeholder, html.donker textarea::placeholder{ color:var(--text-soft); opacity:.7; }'
-  ].join('\n');
+  ].join('\n') + '\n' + witruimte;
 
   var st = document.createElement('style');
   st.setAttribute('data-avv-thema', '1');

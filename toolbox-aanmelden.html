@@ -12,7 +12,7 @@
   :root{ --bg:#f4f5f3; --card:#fff; --border:#e2e3df; --text:#1c1d1b; --soft:#5a5c57; --accent:#2f6f5e; --red:#c0392b; --red-dim:#fbeae8; --green:#1c9468; --green-dim:#d3f1e3; --info:#e8f0f7; --info-t:#2c5878; }
   *{ box-sizing:border-box; }
   body{ margin:0; min-height:100vh; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); }
-  .wrap{ max-width:520px; margin:0 auto; padding:22px 18px 60px; }
+  .wrap{ max-width:520px; margin:0 auto; padding:22px 18px calc(80px + env(safe-area-inset-bottom)); }
   .merk{ font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--soft); margin-bottom:4px; }
   h1{ font-family:'Oswald',sans-serif; font-weight:600; font-size:26px; margin:0 0 4px; line-height:1.2; }
   .sub{ font-size:13.5px; color:var(--soft); margin-bottom:18px; }
@@ -53,6 +53,7 @@
 
   let code = '';
   let info = null;
+  let ingelogd = false; // is er op dit apparaat al iemand ingelogd?
   let getekend = false;     // is er echt iets getekend?
   let tekenLengte = 0;
 
@@ -112,12 +113,11 @@
     if(info.organisatie_naam) el('orgNaam').textContent = info.organisatie_naam;
     if(info.accentkleur && /^#[0-9a-f]{3,8}$/i.test(info.accentkleur)) document.documentElement.style.setProperty('--accent', info.accentkleur);
 
-    // Al ingelogd (bijvoorbeeld in de app op deze telefoon)? Dan direct bevestigen.
+    // Al ingelogd (bijvoorbeeld in de app op deze telefoon)? Dan niet vanzelf bevestigen:
+    // het apparaat kan van iemand anders zijn. Eerst laten zien wie er is ingelogd.
     const { data: { session } } = await sb.auth.getSession();
-    if(session){
-      const ok = await bevestigIngelogd();
-      if(ok) return;
-    }
+    ingelogd = !!session;
+    if(session){ await toonIngelogd(session); return; }
     toonKeuze();
   }
 
@@ -129,18 +129,53 @@
         <div style="font-weight:600; margin-bottom:10px">Wie ben je?</div>
         <div class="stap"><button class="primary" onclick="toonExternFormulier()">Ik ben extern of inhuur</button></div>
         <div class="stap"><button onclick="toonLogin()">Ik ben medewerker (inloggen)</button></div>
-      </div>`);
+      </div>
+      ${ingelogd ? appKnoppen() : ''}`);
   }
 
   // ---- Medewerker ----
+  function appKnoppen(){
+    return `<div class="stap" style="margin-top:14px"><button class="primary" onclick="naarApp()">Terug naar de app</button></div>
+      <div class="stap"><button onclick="uitloggenHier()">Uitloggen / ander account</button></div>`;
+  }
+  function naarApp(){ window.location.href = 'qhse-shell.html'; }
+  async function uitloggenHier(){
+    try{ await sb.auth.signOut(); }catch(e){}
+    ingelogd = false;
+    toonKeuze();
+  }
+  async function toonIngelogd(session){
+    let naam = (session && session.user && session.user.email) || '';
+    try{
+      const uid = session && session.user && session.user.id;
+      const { data: pr } = uid ? await sb.from('profielen').select('voornaam, achternaam').eq('id', uid).maybeSingle() : { data: null };
+      if(pr && (pr.voornaam || pr.achternaam)) naam = ((pr.voornaam || '') + ' ' + (pr.achternaam || '')).trim();
+    }catch(e){}
+    toon(`
+      ${kop()}
+      <div class="card">
+        <div class="meta" style="margin-bottom:4px">Op dit apparaat ben je ingelogd als</div>
+        <div style="font-weight:700; font-size:17px; margin-bottom:14px">${esc(naam || 'onbekend')}</div>
+        <div class="stap"><button class="primary" id="btnAanwezig" onclick="registreerAanwezig()">Aanwezigheid registreren</button></div>
+        <div class="meta" style="margin:6px 0 14px">Ben jij dit niet? Log dan eerst uit en log in met je eigen account.</div>
+        <div class="stap"><button onclick="uitloggenHier()">Uitloggen / ander account</button></div>
+        <div class="stap"><button onclick="naarApp()">Terug naar de app</button></div>
+      </div>`);
+  }
+  async function registreerAanwezig(){
+    const b = el('btnAanwezig'); if(b) b.disabled = true;
+    await bevestigIngelogd();
+  }
   async function bevestigIngelogd(){
     const { data, error } = await sb.rpc('toolbox_code_bevestigen', { p_code: code });
     if(error){
       // bijvoorbeeld: ingelogd bij een andere organisatie
+      ingelogd = true;
       toonKeuze('Je bent ingelogd, maar deze toolbox hoort niet bij jouw organisatie of is niet meer open. Meld je aan als extern, of log in met een ander account.');
       return true;
     }
-    toon(`${kop()}<div class="ok"><b>✓ Je aanwezigheid is bevestigd</b>${data && data.status === 'al_aanwezig' ? 'Je stond er al bij.' : 'Bedankt!'}</div>`);
+    ingelogd = true;
+    toon(`${kop()}<div class="ok"><b>✓ Je aanwezigheid is bevestigd</b>${data && data.status === 'al_aanwezig' ? 'Je stond er al bij.' : 'Bedankt!'}</div>${appKnoppen()}`);
     return true;
   }
   function toonLogin(fout){

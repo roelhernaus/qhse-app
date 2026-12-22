@@ -20,11 +20,11 @@
   }
   body{ transition: background .15s ease, color .15s ease; }
   *{ box-sizing:border-box; margin:0; padding:0; }
-  body{ font-family:'Inter',sans-serif; background:var(--bg); color:var(--text-primary); height:100vh; overflow:hidden; }
+  body{ font-family:'Inter',sans-serif; background:var(--bg); color:var(--text-primary); height:100vh; height:100dvh; overflow:hidden; }
   .font-display{ font-family:'Oswald',sans-serif; }
 
   /* ---- login ---- */
-  #loginScherm{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  #loginScherm{ min-height:100vh; min-height:100dvh; height:100dvh; display:flex; align-items:center; justify-content:center; padding:24px; }
   #loginScherm.verborgen{ display:none; }
   .login-box{ width:100%; max-width:380px; }
   .login-brand{ display:flex; align-items:center; gap:12px; margin-bottom:26px; }
@@ -41,11 +41,11 @@
   .verborgen{ display:none; }
 
   /* ---- shell ---- */
-  #appShell{ display:none; height:100vh; }
+  #appShell{ display:none; height:100vh; height:100dvh; }
   #appShell.actief{ display:flex; }
 
   #rail{
-    width:220px; flex-shrink:0; background:#1c1d1b; color:#fff; height:100vh; overflow-y:auto;
+    width:220px; flex-shrink:0; background:#1c1d1b; color:#fff; height:100vh; height:100dvh; overflow-y:auto;
     display:flex; flex-direction:column; padding:0;
   }
   .rail-header{ padding:18px; border-bottom:1px solid rgba(255,255,255,0.08); }
@@ -79,7 +79,7 @@
   .rail-item.actief{ background:rgba(255,255,255,0.09); color:#fff; border-left-color:var(--accent); }
   .rail-item.actief svg{ opacity:1; }
 
-  #hoofdgebied{ flex:1; display:flex; flex-direction:column; height:100vh; min-width:0; }
+  #hoofdgebied{ flex:1; display:flex; flex-direction:column; height:100vh; height:100dvh; min-width:0; }
   #topbar{
     display:flex; align-items:center; padding:11px 20px;
     background:var(--bg-card); border-bottom:1px solid var(--border); flex-shrink:0; gap:16px;
@@ -150,6 +150,8 @@
   @media (max-width: 760px){
     #rail{ display:none; }
     #frameGebied{ padding-bottom:calc(110px + env(safe-area-inset-bottom)); }
+    /* de pagina eindigt boven de onderbalk, niet erachter */
+    #frameGebied iframe{ bottom:calc(56px + env(safe-area-inset-bottom)); height:auto; }
     #topbar{ flex-wrap:wrap; row-gap:10px; }
     .omgeving-toggle{ order:3; width:100%; margin:0 !important; }
     .omgeving-toggle button{ flex:1; }
@@ -190,7 +192,7 @@
   </div>
 </div>
 
-<div id="wachtwoordVerplichtScherm" style="display:none; min-height:100vh; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:24px;">
+<div id="wachtwoordVerplichtScherm" style="display:none; min-height:100vh; min-height:100dvh; height:100dvh; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:24px;">
   <div style="max-width:360px; width:100%;">
     <h2 style="font-family:'Oswald',sans-serif; font-size:20px; margin-bottom:10px;">Nieuw wachtwoord instellen</h2>
     <p style="font-size:13.5px; color:var(--text-secondary); line-height:1.6; margin-bottom:18px;">Om verder te gaan, moet je eerst een nieuw wachtwoord instellen.</p>
@@ -205,7 +207,7 @@
   </div>
 </div>
 
-<div id="inactiefScherm" style="display:none; min-height:100vh; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:24px;">
+<div id="inactiefScherm" style="display:none; min-height:100vh; min-height:100dvh; height:100dvh; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:24px;">
   <div style="max-width:380px;">
     <h2 id="inactiefTitel" style="font-family:'Oswald',sans-serif; font-size:20px; margin-bottom:10px;">Deze omgeving is tijdelijk niet beschikbaar</h2>
     <p style="font-size:14px; color:var(--text-secondary); line-height:1.6;">Neem contact op met AppVoorVeiligheid als je denkt dat dit niet klopt.</p>
