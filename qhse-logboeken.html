@@ -8,6 +8,8 @@
 <title>QHSE — Logboeken</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
   :root{
     --bg:#f4f5f3; --card:#ffffff; --border:#e2e3df; --text:#1c1d1b; --text-soft:#5a5c57;
@@ -98,6 +100,7 @@
   let actiefId = null;
   let nieuweActies = []; // voor vergadernotule-formulier: [{omschrijving, toegewezenAan, deadline}]
   let alleProfielen = [];
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
 
   async function login(){
     const email = document.getElementById('loginEmail').value.trim();
@@ -148,7 +151,7 @@
     const rows = (logboeken||[]).map(l => `
       <div class="card klikbaar" onclick="openLogboek('${l.id}')">
         <div class="row">
-          <b>${l.naam}</b>
+          <b>${esc(l.naam)}</b>
           <span class="tag">${l.soort === 'shiftverloop' ? 'Logboek' : 'Notule'}</span>
         </div>
       </div>`).join('') || '<div class="meta">Nog geen logboeken aan jou toegewezen.</div>';
@@ -176,11 +179,183 @@
 
     return `
       <button class="ghost" style="margin-bottom:14px" onclick="scherm='lijst'; render();">← Terug</button>
-      <div class="eyebrow" style="margin-top:0">${l.naam}</div>
+      <div class="eyebrow" style="margin-top:0">${esc(l.naam)}</div>
+      ${dlKaart(l)}
       ${formulier}
       <div class="eyebrow" style="margin-top:22px">Regels</div>
       ${regelsHtml.join('') || '<div class="meta">Nog geen regels ingevuld.</div>'}
     `;
+  }
+
+
+  // ---------------------------------------------------------
+  // Downloaden en afdrukken (alleen als de beheerder dat voor dit logboek heeft toegestaan)
+  // ---------------------------------------------------------
+  function dlToegestaan(l){
+    const r = l.download_recht || 'niemand';
+    if(r === 'iedereen') return true;
+    if(r === 'beheer') return ['admin','kam'].includes(huidigProfiel.rol);
+    return false;
+  }
+  function dlKaart(l){
+    if(!dlToegestaan(l)) return '';
+    const tot = new Date().toISOString().slice(0,10), van = new Date(Date.now() - 30 * 86400000).toISOString().slice(0,10);
+    return `<details class="card" style="margin-bottom:14px">
+      <summary style="cursor:pointer; font-weight:600; font-size:13.5px">⬇ Downloaden of afdrukken</summary>
+      <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap">
+        <div style="flex:1; min-width:140px"><label style="margin-top:0">Van</label><input type="date" id="dlVan" value="${van}"></div>
+        <div style="flex:1; min-width:140px"><label style="margin-top:0">Tot en met</label><input type="date" id="dlTot" value="${tot}"></div>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap">
+        <button class="primary" onclick="logboekDownload('afdrukken')">🖨 Afdrukken of opslaan als pdf</button>
+        <button onclick="logboekDownload('xlsx')">Excel</button>
+        <button onclick="logboekDownload('csv')">CSV</button>
+      </div>
+      <div class="meta" style="margin-top:8px">Elke download wordt vastgelegd in de audittrail.</div>
+      <div class="fout verborgen" id="dlFout"></div>
+    </details>`;
+  }
+  async function haalAllesDl(bouw){
+    let alle = [];
+    for(let van = 0; van < 100000; van += 1000){
+      const { data, error } = await bouw().range(van, van + 999);
+      if(error) throw new Error(error.message);
+      alle = alle.concat(data || []);
+      if(!data || data.length < 1000) return alle;
+    }
+    throw new Error('Te veel regels voor één download. Kies een kortere periode.');
+  }
+  function dlCsvCel(w){
+    let s = String(w == null ? '' : w);
+    if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function dlCsv(rijen){
+    if(!rijen.length) return '\uFEFFGeen data\r\n';
+    const kol = Object.keys(rijen[0]);
+    return '\uFEFF' + [kol.map(dlCsvCel).join(';')].concat(rijen.map(r => kol.map(k => dlCsvCel(r[k])).join(';'))).join('\r\n') + '\r\n';
+  }
+  function dlSave(blob, naam){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = naam;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  const dlTijd = d => d ? new Date(d).toLocaleString('nl-NL', { dateStyle:'short', timeStyle:'short' }) : '';
+  const dlDatum = d => d ? new Date(d).toLocaleDateString('nl-NL') : '';
+
+  async function logboekDownload(formaat){
+    const foutEl = document.getElementById('dlFout');
+    foutEl.classList.add('verborgen');
+    const van = document.getElementById('dlVan').value, tot = document.getElementById('dlTot').value;
+    if(van && tot && van > tot){ foutEl.textContent = 'De begindatum ligt na de einddatum.'; foutEl.classList.remove('verborgen'); return; }
+    // Venster direct openen (browsers blokkeren pop-ups die pas na het ophalen van data openen)
+    const w = formaat === 'afdrukken' ? window.open('', '_blank') : null;
+    if(formaat === 'afdrukken' && !w){ foutEl.textContent = 'Je browser blokkeerde het afdrukvenster. Sta pop-ups toe voor deze site en probeer opnieuw.'; foutEl.classList.remove('verborgen'); return; }
+    if(w) w.document.write('<p style="font-family:sans-serif">Laden…</p>');
+    try{
+      const { data: l, error } = await supabaseClient.from('logboeken').select('*').eq('id', actiefId).single();
+      if(error) throw new Error(error.message);
+      if(!dlToegestaan(l)) throw new Error('Downloaden is voor dit logboek niet toegestaan.');
+      const regels = await haalAllesDl(() => {
+        let q = supabaseClient.from('logboek_regels').select('*, processen(naam)').eq('logboek_id', actiefId);
+        if(van) q = q.gte('tijdstip_invullen', van + 'T00:00:00');
+        if(tot) q = q.lte('tijdstip_invullen', tot + 'T23:59:59');
+        return q.order('tijdstip_invullen', { ascending:true }).order('id');
+      });
+      const pers = await haalAllesDl(() => supabaseClient.from('profielen').select('id, voornaam, achternaam').order('id'));
+      const naamVan = {}; pers.forEach(p => naamVan[p.id] = (p.voornaam + ' ' + p.achternaam).trim());
+      const nm = id => id ? (naamVan[id] || 'Onbekend') : '';
+      let acties = [];
+      if(l.soort !== 'shiftverloop' && regels.length){
+        const ids = regels.map(r => r.id);
+        for(let i = 0; i < ids.length; i += 200){
+          const { data, error: e2 } = await supabaseClient.from('logboek_acties').select('*').in('regel_id', ids.slice(i, i + 200));
+          if(e2) throw new Error(e2.message);
+          acties = acties.concat(data || []);
+        }
+      }
+      const { data: org } = await supabaseClient.from('organisaties').select('naam').eq('id', huidigProfiel.organisatie_id).single();
+
+      // Eerst vastleggen. Lukt dat niet, dan krijgt de gebruiker geen bestand.
+      const { error: logFout } = await supabaseClient.rpc('logboek_download_vastleggen', { p_logboek: actiefId, p_van: van || null, p_tot: tot || null, p_formaat: formaat, p_aantal: regels.length });
+      if(logFout) throw new Error('Kon de download niet vastleggen, dus er is geen bestand gemaakt: ' + logFout.message);
+
+      const shift = l.soort === 'shiftverloop';
+      const hoofd = regels.map(r => shift ? {
+        'Ingevuld op': dlTijd(r.tijdstip_invullen), Gebeurtenis: r.tijdstip_gebeurtenis || '', Proces: r.processen ? r.processen.naam : '', Boodschap: r.boodschap || '',
+        'Ingevuld door': nm(r.invuller_id), 'Actie toegewezen aan': nm(r.toegewezen_aan), Afgerond: r.toegewezen_aan ? (r.afgerond ? 'Ja' : 'Nee') : '', 'Notitie afhandeling': r.afhandel_notitie || ''
+      } : {
+        Vergadering: r.naam_vergadering || '', Datum: dlTijd(r.tijdstip_invullen), 'Ingevuld door': nm(r.invuller_id), Aanwezigen: r.aanwezigen || '', Afwezigen: r.afwezigen || '', Verloop: r.verloop || '', Afspraken: r.afspraken || ''
+      });
+      const regelNaam = {}; regels.forEach(r => regelNaam[r.id] = r.naam_vergadering || '');
+      const actieRijen = acties.map(a => ({ Vergadering: regelNaam[a.regel_id] || '', Actie: a.omschrijving || '', 'Toegewezen aan': nm(a.toegewezen_aan), Deadline: dlDatum(a.deadline), Afgerond: a.afgerond ? 'Ja' : 'Nee', 'Notitie afhandeling': a.afhandel_notitie || '' }));
+      const datum = new Date().toISOString().slice(0,10);
+      const basis = 'Logboek_' + String(l.naam).replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') + '_' + datum;
+
+      if(formaat === 'xlsx'){
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hoofd.length ? hoofd : [{ info:'Geen regels in deze periode' }]), 'Logboek');
+        if(!shift) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(actieRijen.length ? actieRijen : [{ info:'Geen acties' }]), 'Acties');
+        XLSX.writeFile(wb, basis + '.xlsx');
+      } else if(formaat === 'csv'){
+        if(shift) dlSave(new Blob([dlCsv(hoofd)], { type:'text/csv;charset=utf-8' }), basis + '.csv');
+        else { const z = new JSZip(); z.file('logboek.csv', dlCsv(hoofd)); z.file('acties.csv', dlCsv(actieRijen)); dlSave(await z.generateAsync({ type:'blob' }), basis + '.zip'); }
+      } else {
+        w.document.open();
+        w.document.write(dlAfdrukHtml(l, regels, acties, nm, van, tot, org ? org.naam : '', huidigProfiel.voornaam + ' ' + huidigProfiel.achternaam));
+        w.document.close(); w.focus();
+        setTimeout(() => { try{ w.print(); }catch(e){} }, 500);
+      }
+    }catch(e){
+      if(w) try{ w.close(); }catch(x){}
+      foutEl.textContent = 'Downloaden mislukt: ' + e.message; foutEl.classList.remove('verborgen');
+    }
+  }
+
+  function dlAfdrukHtml(l, regels, acties, nm, van, tot, orgNaam, doorNaam){
+    const shift = l.soort === 'shiftverloop';
+    const periode = (van ? dlDatum(van) : 'begin') + ' t/m ' + (tot ? dlDatum(tot) : 'nu');
+    const css = `
+      @page{ size:A4; margin:16mm 14mm; }
+      *{ box-sizing:border-box; }
+      body{ font-family:'Inter',Arial,sans-serif; color:#1c1d1b; font-size:11pt; margin:0; }
+      .kop{ border-bottom:2px solid #1c1d1b; padding-bottom:8px; margin-bottom:14px; }
+      .org{ font-size:9pt; letter-spacing:.08em; text-transform:uppercase; color:#5a5c57; }
+      h1{ font-size:20pt; margin:2px 0 4px; }
+      .meta{ font-size:9.5pt; color:#5a5c57; }
+      table{ width:100%; border-collapse:collapse; margin-top:6px; }
+      thead{ display:table-header-group; }
+      th{ text-align:left; font-size:8.5pt; text-transform:uppercase; letter-spacing:.05em; color:#5a5c57; border-bottom:1.5px solid #1c1d1b; padding:6px 6px; }
+      td{ vertical-align:top; padding:6px 6px; border-bottom:1px solid #d6d7d3; font-size:10pt; }
+      tr{ page-break-inside:avoid; }
+      .blok{ border:1px solid #c9cac5; border-radius:6px; padding:10px 12px; margin-bottom:12px; page-break-inside:avoid; }
+      .blok h2{ font-size:13pt; margin:0 0 2px; }
+      .blok h3{ font-size:9pt; text-transform:uppercase; letter-spacing:.06em; color:#5a5c57; margin:10px 0 2px; }
+      .tekst{ white-space:pre-wrap; }
+      .voet{ margin-top:16px; font-size:8.5pt; color:#5a5c57; border-top:1px solid #d6d7d3; padding-top:6px; }
+      .leeg{ color:#5a5c57; font-style:italic; padding:14px 0; }
+    `;
+    let inhoud = '';
+    if(!regels.length){ inhoud = '<div class="leeg">Geen regels in deze periode.</div>'; }
+    else if(shift){
+      inhoud = `<table><thead><tr><th style="width:17%">Ingevuld op</th><th style="width:14%">Proces</th><th>Boodschap</th><th style="width:17%">Door</th><th style="width:18%">Actie</th></tr></thead><tbody>` +
+        regels.map(r => `<tr><td>${esc(dlTijd(r.tijdstip_invullen))}${r.tijdstip_gebeurtenis ? '<br><span class="meta">gebeurtenis ' + esc(r.tijdstip_gebeurtenis) + '</span>' : ''}</td><td>${esc(r.processen ? r.processen.naam : '')}</td><td class="tekst">${esc(r.boodschap)}</td><td>${esc(nm(r.invuller_id))}</td><td>${r.toegewezen_aan ? esc(nm(r.toegewezen_aan)) + '<br><span class="meta">' + (r.afgerond ? 'afgerond' : 'open') + '</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
+    } else {
+      inhoud = regels.map(r => {
+        const a = acties.filter(x => x.regel_id === r.id);
+        return `<div class="blok"><h2>${esc(r.naam_vergadering)}</h2><div class="meta">${esc(dlTijd(r.tijdstip_invullen))} · ingevuld door ${esc(nm(r.invuller_id))}</div>
+          ${r.aanwezigen ? '<h3>Aanwezig</h3><div class="tekst">' + esc(r.aanwezigen) + '</div>' : ''}
+          ${r.afwezigen ? '<h3>Afwezig</h3><div class="tekst">' + esc(r.afwezigen) + '</div>' : ''}
+          ${r.verloop ? '<h3>Verloop</h3><div class="tekst">' + esc(r.verloop) + '</div>' : ''}
+          ${r.afspraken ? '<h3>Afspraken</h3><div class="tekst">' + esc(r.afspraken) + '</div>' : ''}
+          ${a.length ? '<h3>Acties</h3><table><thead><tr><th>Actie</th><th style="width:22%">Wie</th><th style="width:14%">Deadline</th><th style="width:12%">Status</th></tr></thead><tbody>' + a.map(x => `<tr><td class="tekst">${esc(x.omschrijving)}</td><td>${esc(nm(x.toegewezen_aan))}</td><td>${esc(dlDatum(x.deadline))}</td><td>${x.afgerond ? 'Afgerond' : 'Open'}</td></tr>`).join('') + '</tbody></table>' : ''}
+        </div>`;
+      }).join('');
+    }
+    return `<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>${esc(l.naam)} — ${esc(periode)}</title><style>${css}</style></head><body>
+      <div class="kop"><div class="org">${esc(orgNaam)}</div><h1>${esc(l.naam)}</h1><div class="meta">${shift ? 'Logboek' : 'Notulen'} · periode ${esc(periode)} · ${regels.length} ${shift ? (regels.length === 1 ? 'regel' : 'regels') : (regels.length === 1 ? 'notule' : 'notulen')}</div></div>
+      ${inhoud}
+      <div class="voet">Afgedrukt door ${esc(doorNaam)} op ${esc(new Date().toLocaleString('nl-NL'))} · AppVoorVeiligheid</div>
+    </body></html>`;
   }
 
   async function renderShiftverloopFormulier(){
@@ -200,7 +375,7 @@
           <label>Toegewezen aan</label>
           <select id="svToegewezenAan">
             <option value="">— kies een persoon —</option>
-            ${alleProfielen.map(p => `<option value="${p.id}">${p.voornaam} ${p.achternaam}</option>`).join('')}
+            ${alleProfielen.map(p => `<option value="${p.id}">${esc(p.voornaam + ' ' + p.achternaam)}</option>`).join('')}
           </select>
         </div>
         <label>Boodschap</label>
@@ -247,7 +422,7 @@
         <label>Toegewezen aan</label>
         <select onchange="nieuweActies[${i}].toegewezenAan=this.value">
           <option value="">— kies een persoon —</option>
-          ${alleProfielen.map(p => `<option value="${p.id}" ${a.toegewezenAan===p.id?'selected':''}>${p.voornaam} ${p.achternaam}</option>`).join('')}
+          ${alleProfielen.map(p => `<option value="${p.id}" ${a.toegewezenAan===p.id?'selected':''}>${esc(p.voornaam + ' ' + p.achternaam)}</option>`).join('')}
         </select>
         <label>Deadline</label>
         <input type="date" value="${a.deadline}" onchange="nieuweActies[${i}].deadline=this.value">
@@ -315,11 +490,11 @@
       return `
         <div class="card">
           <div class="row">
-            <span class="meta">${new Date(r.tijdstip_invullen).toLocaleString('nl-NL')}${r.tijdstip_gebeurtenis ? ' · gebeurtenis om ' + r.tijdstip_gebeurtenis : ''}</span>
-            ${r.processen ? `<span class="tag">${r.processen.naam}</span>` : ''}
+            <span class="meta">${new Date(r.tijdstip_invullen).toLocaleString('nl-NL')}${r.tijdstip_gebeurtenis ? ' · gebeurtenis om ' + esc(r.tijdstip_gebeurtenis) : ''}</span>
+            ${r.processen ? `<span class="tag">${esc(r.processen.naam)}</span>` : ''}
           </div>
-          <div style="font-size:13.5px; margin-top:8px">${r.boodschap || ''}</div>
-          <div class="meta" style="margin-top:6px">Door ${r.profielen ? r.profielen.voornaam + ' ' + r.profielen.achternaam : '—'}</div>
+          <div style="font-size:13.5px; margin-top:8px">${esc(r.boodschap)}</div>
+          <div class="meta" style="margin-top:6px">Door ${r.profielen ? esc(r.profielen.voornaam + ' ' + r.profielen.achternaam) : '—'}</div>
           ${r.toegewezen_aan ? `<div class="row" style="margin-top:8px"><span class="meta">Actie toegewezen</span>${r.toegewezen_aan===huidigProfiel.id && !r.afgerond ? `<button class="ghost" onclick="rondActieAf('${r.id}')">Markeer afgerond</button>` : (r.afgerond ? '<span class="tag" style="background:var(--green-dim); color:var(--green);">Afgerond</span>' : '')}</div>` : ''}
           ${logboek.verwijderen_toegestaan && vanMij ? `<button class="ghost" style="margin-top:8px" onclick="verwijderRegel('${r.id}')">Verwijderen</button>` : ''}
         </div>`;
@@ -329,16 +504,16 @@
       const actiesHtml = (acties||[]).map(a => `
         <div class="actie-item">
           <div class="row">
-            <span>${a.omschrijving}</span>
+            <span>${esc(a.omschrijving)}</span>
             ${a.afgerond ? '<span class="tag" style="background:var(--green-dim); color:var(--green);">Afgerond</span>' : (a.toegewezen_aan===huidigProfiel.id ? `<button class="ghost" onclick="rondLogboekActieAf('${a.id}')">Afronden</button>` : '')}
           </div>
-          <div class="meta" style="margin-top:3px">${a.profielen ? 'Toegewezen aan ' + a.profielen.voornaam + ' ' + a.profielen.achternaam : ''}${a.deadline ? ' · deadline ' + new Date(a.deadline).toLocaleDateString('nl-NL') : ''}</div>
+          <div class="meta" style="margin-top:3px">${a.profielen ? 'Toegewezen aan ' + esc(a.profielen.voornaam + ' ' + a.profielen.achternaam) : ''}${a.deadline ? ' · deadline ' + new Date(a.deadline).toLocaleDateString('nl-NL') : ''}</div>
         </div>`).join('');
       return `
         <div class="card">
-          <b>${r.naam_vergadering}</b>
-          <div class="meta" style="margin-top:4px">${new Date(r.tijdstip_invullen).toLocaleString('nl-NL')} · door ${r.profielen ? r.profielen.voornaam + ' ' + r.profielen.achternaam : '—'}</div>
-          ${r.verloop ? `<div style="font-size:13px; margin-top:8px">${r.verloop}</div>` : ''}
+          <b>${esc(r.naam_vergadering)}</b>
+          <div class="meta" style="margin-top:4px">${new Date(r.tijdstip_invullen).toLocaleString('nl-NL')} · door ${r.profielen ? esc(r.profielen.voornaam + ' ' + r.profielen.achternaam) : '—'}</div>
+          ${r.verloop ? `<div style="font-size:13px; margin-top:8px">${esc(r.verloop)}</div>` : ''}
           ${actiesHtml ? `<div style="margin-top:10px">${actiesHtml}</div>` : ''}
           ${logboek.verwijderen_toegestaan ? `<button class="ghost" style="margin-top:8px" onclick="verwijderRegel('${r.id}')">Verwijderen</button>` : ''}
         </div>`;

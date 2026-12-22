@@ -203,6 +203,13 @@
           <div class="tab" id="nlSoortShift" onclick="kiesSoortNieuwLogboek('shiftverloop')">🔄 Logboek</div>
         </div>
         <div class="meta" style="margin-top:6px">Notule: aanwezigen, verloop, afspraken en acties. Logboek: doorlopende regels per ploeg/dienst/onderwerp, met optionele acties.</div>
+        <label>Wie mag dit logboek downloaden of afdrukken?</label>
+        <select id="nlDownload">
+          <option value="niemand">Niemand (standaard)</option>
+          <option value="beheer">Beheerders en QHSE</option>
+          <option value="iedereen">Iedereen die dit logboek kan zien</option>
+        </select>
+        <div class="meta" style="margin-top:6px">Kies bijvoorbeeld “Iedereen” voor een shiftlogboek dat afgedrukt moet kunnen worden. Logboeken kunnen vertrouwelijke informatie bevatten, daarom staat het standaard uit. Elke download wordt vastgelegd in de audittrail. Je kunt dit later nog wijzigen.</div>
         <div class="row" style="margin-top:16px">
           <span></span>
           <button class="primary" onclick="opslaanNieuwLogboek()">Aanmaken</button>
@@ -231,7 +238,7 @@
     if(!nieuwLogboekSoort){ foutEl.textContent = 'Kies eerst een soort.'; foutEl.classList.remove('verborgen'); return; }
 
     const { data, error } = await supabaseClient
-      .from('logboeken').insert({ organisatie_id: huidigProfiel.organisatie_id, naam, soort: nieuwLogboekSoort, koppeling_type: 'iedereen' })
+      .from('logboeken').insert({ organisatie_id: huidigProfiel.organisatie_id, naam, soort: nieuwLogboekSoort, koppeling_type: 'iedereen', download_recht: (document.getElementById('nlDownload') || {}).value || 'niemand' })
       .select().single();
     if(error){ foutEl.textContent = 'Aanmaken mislukt: ' + error.message; foutEl.classList.remove('verborgen'); return; }
     nieuwLogboekSoort = null;
@@ -277,6 +284,13 @@
           <option value="">— kies een groep —</option>
           ${(groepen||[]).map(g => `<option value="${g.id}" ${l.koppeling_groep_id===g.id?'selected':''}>${g.naam}</option>`).join('')}
         </select>
+        <label>Wie mag dit logboek downloaden of afdrukken?</label>
+        <select id="bewDownload">
+          <option value="niemand" ${(l.download_recht||'niemand')==='niemand'?'selected':''}>Niemand</option>
+          <option value="beheer" ${l.download_recht==='beheer'?'selected':''}>Beheerders en QHSE</option>
+          <option value="iedereen" ${l.download_recht==='iedereen'?'selected':''}>Iedereen die dit logboek kan zien</option>
+        </select>
+        <div class="meta" style="margin-top:6px">Elke download wordt vastgelegd in de audittrail.</div>
         ${procesChips}
         <div class="row" style="margin-top:18px">
           <button class="ghost" onclick="verwijderLogboek()">Verwijderen</button>
@@ -307,7 +321,7 @@
     const meldingEl = document.getElementById('bewMelding');
     foutEl.classList.add('verborgen'); meldingEl.classList.add('verborgen');
     const { error } = await supabaseClient.from('logboeken')
-      .update({ naam, verwijderen_toegestaan, koppeling_type, koppeling_groep_id }).eq('id', actiefId);
+      .update({ naam, verwijderen_toegestaan, koppeling_type, koppeling_groep_id, download_recht: document.getElementById('bewDownload').value }).eq('id', actiefId);
     if(error){ foutEl.textContent = 'Opslaan mislukt: ' + error.message; foutEl.classList.remove('verborgen'); return; }
     meldingEl.textContent = '✓ Opgeslagen.'; meldingEl.classList.remove('verborgen');
   }
